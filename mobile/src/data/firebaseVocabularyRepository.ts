@@ -1,6 +1,23 @@
-import auth from "@react-native-firebase/auth";
-import firestore from "@react-native-firebase/firestore";
-import storage from "@react-native-firebase/storage";
+import {
+  createUserWithEmailAndPassword,
+  getAuth,
+  sendEmailVerification,
+  signInWithEmailAndPassword,
+  signOut,
+} from "@react-native-firebase/auth";
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  getFirestore,
+  onSnapshot,
+  query,
+  setDoc,
+  updateDoc,
+  where,
+} from "@react-native-firebase/firestore";
+import { getStorage, putFile, ref } from "@react-native-firebase/storage";
 import {
   buildCloudVocabulary,
   cloudTagToRecord,
@@ -89,7 +106,7 @@ const getQueuedForWord = (db: VocabDatabase, uid: string, wordId: string) =>
   );
 
 export class FirebaseMobileSession {
-  private readonly auth = auth();
+  private readonly auth = getAuth();
   constructor(private readonly queueDb: VocabDatabase) {}
 
   getCurrentUser = (): CloudUser | null => mapUser(this.auth.currentUser);
@@ -97,29 +114,30 @@ export class FirebaseMobileSession {
   async signIn(input: AuthInput): Promise<AuthState> {
     return {
       user: mapUser(
-        (await this.auth.signInWithEmailAndPassword(input.email.trim(), input.password)).user,
+        (await signInWithEmailAndPassword(this.auth, input.email.trim(), input.password)).user,
       ),
     };
   }
 
   async signUp(input: AuthInput): Promise<AuthState> {
-    const { user } = await this.auth.createUserWithEmailAndPassword(
+    const { user } = await createUserWithEmailAndPassword(
+      this.auth,
       input.email.trim(),
       input.password,
     );
-    await user.sendEmailVerification().catch(() => undefined);
+    await sendEmailVerification(user).catch(() => undefined);
     return { user: mapUser(user) };
   }
 
   async sendVerificationEmail(): Promise<AuthState> {
     const user = this.auth.currentUser;
     if (!user) throw new Error("请先登录后再发送验证邮件");
-    await user.sendEmailVerification();
+    await sendEmailVerification(user);
     return { user: mapUser(user) };
   }
 
   async signOut(): Promise<AuthState> {
-    await this.auth.signOut();
+    await signOut(this.auth);
     return { user: null };
   }
 
@@ -145,15 +163,15 @@ export class FirebaseMobileSession {
 }
 
 export class FirebaseVocabularyRepository implements VocabularyRepositoryApi {
-  private readonly auth = auth();
-  private readonly firestore = firestore();
-  private readonly storage = storage();
+  private readonly auth = getAuth();
+  private readonly firestore = getFirestore();
+  private readonly storage = getStorage();
   constructor(private readonly queueDb: VocabDatabase) {}
 
   subscribe(listener: RepositoryChangeListener): RepositoryUnsubscribe {
     const uid = requireUid(this.auth.currentUser);
     const sub = (path: string) => (onNext: () => void, onError: () => void) =>
-      this.firestore.collection(path).where("deletedAt", "==", null).onSnapshot(onNext, onError);
+      onSnapshot(this.activeDocs(path), onNext, onError);
     return createCoalescedSubscription([sub(userTagsPath(uid)), sub(userWordsPath(uid))], listener);
   }
 
@@ -161,8 +179,8 @@ export class FirebaseVocabularyRepository implements VocabularyRepositoryApi {
     const uid = requireUid(this.auth.currentUser);
     await this.processRecordingQueue().catch(() => undefined);
     const [tagSnap, wordSnap, queued] = await Promise.all([
-      this.firestore.collection(userTagsPath(uid)).where("deletedAt", "==", null).get(),
-      this.firestore.collection(userWordsPath(uid)).where("deletedAt", "==", null).get(),
+      getDocs(this.activeDocs(userTagsPath(uid))),
+      getDocs(this.activeDocs(userWordsPath(uid))),
       listQueued(this.queueDb, uid),
     ]);
     const queuedByWord = new Map(queued.map((u) => [String(u.word_id), u]));
@@ -200,7 +218,7 @@ export class FirebaseVocabularyRepository implements VocabularyRepositoryApi {
       updatedAt: now,
       deletedAt: null,
     };
-    await this.firestore.doc(`${userTagsPath(uid)}/${id}`).set(tagDoc);
+    await setDoc(doc(this.firestore, `${userTagsPath(uid)}/${id}`), tagDoc);
     return cloudTagToRecord(id, tagDoc, 0, true);
   }
 
@@ -217,13 +235,13 @@ export class FirebaseVocabularyRepository implements VocabularyRepositoryApi {
       updatedAt: now,
       deletedAt: null,
     };
-    await this.firestore.doc(`${userWordsPath(uid)}/${id}`).set(wordDoc);
+    await setDoc(doc(this.firestore, `${userWordsPath(uid)}/${id}`), wordDoc);
     return this.requireWord(id);
   }
 
   async updateWord(id: string, input: WordInput): Promise<MobileWordRecord> {
     const uid = requireUid(this.auth.currentUser);
-    await this.firestore.doc(`${userWordsPath(uid)}/${id}`).update({
+    await updateDoc(doc(this.firestore, `${userWordsPath(uid)}/${id}`), {
       text: normalizeWordText(input.text),
       tagId: normalizeTagId(input.tagId),
       toneNote: input.toneNote.trim(),
@@ -236,9 +254,10 @@ export class FirebaseVocabularyRepository implements VocabularyRepositoryApi {
     const uid = requireUid(this.auth.currentUser);
     const queued = await getQueuedForWord(this.queueDb, uid, id);
     const now = new Date().toISOString();
-    await this.firestore
-      .doc(`${userWordsPath(uid)}/${id}`)
-      .update({ deletedAt: now, updatedAt: now });
+    await updateDoc(doc(this.firestore, `${userWordsPath(uid)}/${id}`), {
+      deletedAt: now,
+      updatedAt: now,
+    });
     return { recordingUri: queued ? String(queued.local_uri) : null };
   }
 
@@ -271,11 +290,11 @@ export class FirebaseVocabularyRepository implements VocabularyRepositoryApi {
     const uid = requireUid(this.auth.currentUser);
     for (const u of await listQueued(this.queueDb, uid)) {
       try {
-        await this.storage
-          .ref(String(u.storage_path))
-          .putFile(String(u.local_uri), { contentType: String(u.mime_type) });
+        await putFile(ref(this.storage, String(u.storage_path)), String(u.local_uri), {
+          contentType: String(u.mime_type),
+        });
         const now = new Date().toISOString();
-        await this.firestore.doc(`${userWordsPath(uid)}/${String(u.word_id)}`).update({
+        await updateDoc(doc(this.firestore, `${userWordsPath(uid)}/${String(u.word_id)}`), {
           recording: {
             storagePath: String(u.storage_path),
             mimeType: String(u.mime_type),
@@ -299,8 +318,8 @@ export class FirebaseVocabularyRepository implements VocabularyRepositoryApi {
 
   async importLocalLibrary(localRepository: VocabularyRepositoryApi): Promise<void> {
     const uid = requireUid(this.auth.currentUser);
-    const userDoc = this.firestore.doc(`users/${uid}`);
-    if ((await userDoc.get()).data()?.libraryInitialized) return;
+    const userDoc = doc(this.firestore, `users/${uid}`);
+    if ((await getDoc(userDoc)).data()?.libraryInitialized) return;
 
     const [tags, words] = await Promise.all([
       localRepository.listTags(),
@@ -309,7 +328,7 @@ export class FirebaseVocabularyRepository implements VocabularyRepositoryApi {
     const now = new Date().toISOString();
     await Promise.all(
       tags.map((t) =>
-        this.firestore.doc(`${userTagsPath(uid)}/${t.id}`).set({
+        setDoc(doc(this.firestore, `${userTagsPath(uid)}/${t.id}`), {
           name: t.name,
           color: t.color,
           createdAt: now,
@@ -339,7 +358,9 @@ export class FirebaseVocabularyRepository implements VocabularyRepositoryApi {
             extensionForMimeType(mimeType),
           );
           try {
-            await this.storage.ref(storagePath).putFile(w.recordingUri, { contentType: mimeType });
+            await putFile(ref(this.storage, storagePath), w.recordingUri, {
+              contentType: mimeType,
+            });
             wordDoc.recording = {
               storagePath,
               mimeType,
@@ -358,13 +379,18 @@ export class FirebaseVocabularyRepository implements VocabularyRepositoryApi {
             });
           }
         }
-        await this.firestore.doc(`${userWordsPath(uid)}/${w.id}`).set(wordDoc);
+        await setDoc(doc(this.firestore, `${userWordsPath(uid)}/${w.id}`), wordDoc);
       }),
     );
-    await userDoc.set(
+    await setDoc(
+      userDoc,
       { libraryInitialized: true, updatedAt: new Date().toISOString() },
       { merge: true },
     );
+  }
+
+  private activeDocs(path: string) {
+    return query(collection(this.firestore, path), where("deletedAt", "==", null));
   }
 
   private async requireWord(id: string): Promise<MobileWordRecord> {
