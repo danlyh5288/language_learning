@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Security
+
+- Upgrade all dependencies to clear every `npm audit` advisory (5 critical, 30 high, 45 moderate before; 0 after).
+
+### Changed
+
+- Desktop/web: Electron 45, React 19.3, Firebase JS SDK 13, lucide-react 1.x, Vitest 5, jsdom 31, TypeScript 7, and electron-builder 27 (pre-release; config migrated to the v27 schema).
+- Mobile: Expo SDK 58, React Native 0.88, React Native Firebase 27, and Jest 30; move cloud sync to the React Native Firebase modular API.
+- Functions: firebase-admin 14, firebase-functions 7.4, and Stripe 23; declare the Node 22 runtime.
+- Rename Vite/Vitest configs to `.mts` for Vite's native config loader.
+
 ## 0.1.8 - 2026-06-28
 
 ### Changed
