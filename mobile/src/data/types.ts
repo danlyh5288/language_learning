@@ -1,6 +1,7 @@
 import type { TagRecord, WordInput, WordListFilters, WordRecord } from "../../../shared/types";
+import type { SqlValue } from "../../../shared/vocabulary";
 
-export type SqlValue = string | number | null;
+export type { SqlValue };
 
 export type VocabDatabase = {
   execAsync(sql: string): Promise<void>;
@@ -13,33 +14,12 @@ export type MobileWordRecord = WordRecord & {
   recordingUri: string | null;
   audioMimeType: string | null;
 };
-
-export type MobileVocabularyLibrary = {
-  words: MobileWordRecord[];
-  tags: TagRecord[];
-};
-
-export type PendingRecording = {
-  uri: string;
-  durationMs: number;
-  mimeType: string;
-};
-
-export type SavedRecordingInput = PendingRecording & {
-  wordId: string;
-};
-
-export type RecordingReplacementResult = {
-  word: MobileWordRecord;
-  oldRecordingUri: string | null;
-};
-
-export type DeletedWordResult = {
-  recordingUri: string | null;
-};
-
+export type MobileVocabularyLibrary = { words: MobileWordRecord[]; tags: TagRecord[] };
+export type PendingRecording = { uri: string; durationMs: number; mimeType: string };
+export type SavedRecordingInput = PendingRecording & { wordId: string };
+export type RecordingReplacementResult = { word: MobileWordRecord; oldRecordingUri: string | null };
+export type DeletedWordResult = { recordingUri: string | null };
 export type RepositoryChangeListener = () => void;
-
 export type RepositoryUnsubscribe = () => void;
 
 export type VocabularyRepositoryApi = {

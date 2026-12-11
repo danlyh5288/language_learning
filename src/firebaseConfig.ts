@@ -1,50 +1,30 @@
-type FirebaseWebConfig = {
-  apiKey: string;
-  authDomain: string;
-  projectId: string;
-  storageBucket: string;
-  messagingSenderId: string;
-  appId: string;
-  measurementId?: string;
-};
-
-const REQUIRED_ENV_KEYS = [
-  "VITE_FIREBASE_API_KEY",
-  "VITE_FIREBASE_AUTH_DOMAIN",
-  "VITE_FIREBASE_PROJECT_ID",
-  "VITE_FIREBASE_STORAGE_BUCKET",
-  "VITE_FIREBASE_MESSAGING_SENDER_ID",
-  "VITE_FIREBASE_APP_ID",
+const REQUIRED = [
+  ["apiKey", "VITE_FIREBASE_API_KEY"],
+  ["authDomain", "VITE_FIREBASE_AUTH_DOMAIN"],
+  ["projectId", "VITE_FIREBASE_PROJECT_ID"],
+  ["storageBucket", "VITE_FIREBASE_STORAGE_BUCKET"],
+  ["messagingSenderId", "VITE_FIREBASE_MESSAGING_SENDER_ID"],
+  ["appId", "VITE_FIREBASE_APP_ID"],
 ] as const;
 
-export function getFirebaseWebConfig(): FirebaseWebConfig {
-  const values = Object.fromEntries(REQUIRED_ENV_KEYS.map((key) => [key, envValue(key)]));
-  const missing = REQUIRED_ENV_KEYS.filter((key) => !isConfigured(values[key]));
+const readEnv = (key: keyof ImportMetaEnv) =>
+  typeof import.meta.env[key] === "string" ? import.meta.env[key].trim() : "";
+const isSet = (v: string) => Boolean(v && v !== "replace-me");
 
-  if (missing.length > 0) {
+export function getFirebaseWebConfig() {
+  const entries = REQUIRED.map(([field, envKey]) => [field, envKey, readEnv(envKey)] as const);
+  const missing = entries.filter(([, , v]) => !isSet(v)).map(([, envKey]) => envKey);
+  if (missing.length) {
     throw new Error(
       `Firebase Web 配置缺失：${missing.join(", ")}。请复制 .env.example 到 .env.local 并填写 Firebase Web app config。`,
     );
   }
-
-  const measurementId = envValue("VITE_FIREBASE_MEASUREMENT_ID");
-  const config: FirebaseWebConfig = {
-    apiKey: values.VITE_FIREBASE_API_KEY,
-    authDomain: values.VITE_FIREBASE_AUTH_DOMAIN,
-    projectId: values.VITE_FIREBASE_PROJECT_ID,
-    storageBucket: values.VITE_FIREBASE_STORAGE_BUCKET,
-    messagingSenderId: values.VITE_FIREBASE_MESSAGING_SENDER_ID,
-    appId: values.VITE_FIREBASE_APP_ID,
+  const config = Object.fromEntries(entries.map(([field, , v]) => [field, v])) as Record<
+    (typeof REQUIRED)[number][0],
+    string
+  > & {
+    measurementId?: string;
   };
-
-  return isConfigured(measurementId) ? { ...config, measurementId } : config;
-}
-
-function envValue(key: keyof ImportMetaEnv): string {
-  const value = import.meta.env[key];
-  return typeof value === "string" ? value.trim() : "";
-}
-
-function isConfigured(value: string | undefined): value is string {
-  return Boolean(value && value !== "replace-me");
+  const measurementId = readEnv("VITE_FIREBASE_MEASUREMENT_ID");
+  return isSet(measurementId) ? { ...config, measurementId } : config;
 }

@@ -7,35 +7,18 @@ import type { RecordingSaveInput, WordInput, WordListFilters } from "../shared/t
 protocol.registerSchemesAsPrivileged([
   {
     scheme: "recording",
-    privileges: {
-      standard: true,
-      secure: true,
-      stream: true,
-      supportFetchAPI: true,
-    },
+    privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true },
   },
 ]);
 
 let mainWindow: BrowserWindow | null = null;
-let store: VocabularyStore | null = null;
 
 function showMainWindow(): void {
-  if (!mainWindow) {
-    return;
-  }
-
-  if (!mainWindow.isVisible()) {
-    mainWindow.show();
-  }
-
-  if (mainWindow.isMinimized()) {
-    mainWindow.restore();
-  }
-
+  if (!mainWindow) return;
+  if (!mainWindow.isVisible()) mainWindow.show();
+  if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.focus();
-  if (process.platform === "darwin") {
-    app.focus({ steal: true });
-  }
+  if (process.platform === "darwin") app.focus({ steal: true });
 }
 
 async function createWindow(): Promise<void> {
@@ -53,7 +36,6 @@ async function createWindow(): Promise<void> {
       preload: path.join(__dirname, "preload.js"),
     },
   });
-
   mainWindow.once("ready-to-show", showMainWindow);
   mainWindow.on("closed", () => {
     mainWindow = null;
@@ -65,67 +47,43 @@ async function createWindow(): Promise<void> {
     await mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL ?? "http://127.0.0.1:5173");
     mainWindow.webContents.openDevTools({ mode: "detach" });
   }
-
   setTimeout(showMainWindow, 1000);
 }
 
-function setupProtocol(vocabularyStore: VocabularyStore): void {
+function registerHandlers(store: VocabularyStore): void {
   protocol.handle("recording", async (request) => {
-    const url = new URL(request.url);
-    const wordId = decodeURIComponent(url.pathname.replace(/^\//, ""));
-    const recordingPath = vocabularyStore.getRecordingPath(wordId);
-
-    if (!recordingPath) {
-      return new Response("Recording not found", { status: 404 });
-    }
-
-    return net.fetch(pathToFileURL(recordingPath).toString());
+    const wordId = decodeURIComponent(new URL(request.url).pathname.replace(/^\//, ""));
+    const recordingPath = store.getRecordingPath(wordId);
+    return recordingPath
+      ? net.fetch(pathToFileURL(recordingPath).toString())
+      : new Response("Recording not found", { status: 404 });
   });
-}
 
-function setupIpc(vocabularyStore: VocabularyStore): void {
-  ipcMain.handle("vocabulary:load", () => vocabularyStore.loadVocabulary());
-
-  ipcMain.handle("words:list", (_event, filters?: WordListFilters) =>
-    vocabularyStore.listWords(filters),
-  );
-  ipcMain.handle("words:create", (_event, input: WordInput) => vocabularyStore.createWord(input));
-  ipcMain.handle("words:update", (_event, id: string, input: WordInput) =>
-    vocabularyStore.updateWord(id, input),
-  );
-  ipcMain.handle("words:delete", (_event, id: string) => vocabularyStore.deleteWord(id));
-
-  ipcMain.handle("tags:list", () => vocabularyStore.listTags());
-  ipcMain.handle("tags:create", (_event, name: string) => vocabularyStore.createTag(name));
-
-  ipcMain.handle("recordings:saveForWord", (_event, input: RecordingSaveInput) =>
-    vocabularyStore.saveRecording(input),
-  );
-  ipcMain.handle("recordings:getPlaybackUrl", (_event, wordId: string) =>
-    vocabularyStore.getPlaybackUrl(wordId),
-  );
-  ipcMain.handle("recordings:readForWord", (_event, wordId: string) =>
-    vocabularyStore.readRecording(wordId),
-  );
+  const ipcRoutes: Record<string, (...args: never[]) => unknown> = {
+    "vocabulary:load": () => store.loadVocabulary(),
+    "words:list": (filters?: WordListFilters) => store.listWords(filters),
+    "words:create": (input: WordInput) => store.createWord(input),
+    "words:update": (id: string, input: WordInput) => store.updateWord(id, input),
+    "words:delete": (id: string) => store.deleteWord(id),
+    "tags:list": () => store.listTags(),
+    "tags:create": (name: string) => store.createTag(name),
+    "recordings:saveForWord": (input: RecordingSaveInput) => store.saveRecording(input),
+    "recordings:getPlaybackUrl": (wordId: string) => store.getPlaybackUrl(wordId),
+    "recordings:readForWord": (wordId: string) => store.readRecording(wordId),
+  };
+  for (const [channel, handler] of Object.entries(ipcRoutes)) {
+    ipcMain.handle(channel, (_event, ...args) => handler(...(args as never[])));
+  }
 }
 
 app.whenReady().then(async () => {
-  store = await createVocabularyStore(app.getPath("userData"));
-  setupProtocol(store);
-  setupIpc(store);
+  registerHandlers(await createVocabularyStore(app.getPath("userData")));
   await createWindow();
-
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      void createWindow();
-    } else {
-      showMainWindow();
-    }
-  });
+  app.on("activate", () =>
+    BrowserWindow.getAllWindows().length === 0 ? void createWindow() : showMainWindow(),
+  );
 });
 
 app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") {
-    app.quit();
-  }
+  if (process.platform !== "darwin") app.quit();
 });

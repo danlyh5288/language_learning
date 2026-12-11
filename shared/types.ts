@@ -1,5 +1,13 @@
 export const UNTAGGED_FILTER_ID = "__untagged__";
 
+export type SyncSource = "local" | "cloud";
+export type CloudMode = "local" | "cloud";
+export type RecordingUploadStatus = "local" | "queued" | "uploading" | "uploaded" | "failed";
+export type HealthStatus = "ok" | "degraded" | "down" | "unknown";
+export type HealthService = "auth" | "firestore" | "storage" | "functions" | "recordingQueue";
+export type CloudSyncUnsubscribe = () => void;
+export type CloudSyncChangeListener = () => void;
+
 export type WordRecord = {
   id: string;
   text: string;
@@ -24,49 +32,20 @@ export type TagRecord = {
   hasPendingWrites?: boolean;
 };
 
-export type VocabularyLibrary = {
-  words: WordRecord[];
-  tags: TagRecord[];
-};
-
-export type WordListFilters = {
-  query?: string;
-  tagId?: string | null;
-};
-
-export type WordInput = {
-  text: string;
-  tagId: string | null;
-  toneNote: string;
-};
-
+export type VocabularyLibrary = { words: WordRecord[]; tags: TagRecord[] };
+export type WordListFilters = { query?: string; tagId?: string | null };
+export type WordInput = { text: string; tagId: string | null; toneNote: string };
 export type RecordingSaveInput = {
   wordId: string;
   audioBuffer: ArrayBuffer;
   mimeType: string;
   durationMs: number;
 };
-
-export type RecordingReadResult = {
-  audioBuffer: ArrayBuffer;
-  mimeType: string;
-};
-
-export type SyncSource = "local" | "cloud";
-
-export type RecordingUploadStatus = "local" | "queued" | "uploading" | "uploaded" | "failed";
-
-export type CloudMode = "local" | "cloud";
-
-export type CloudUser = {
-  uid: string;
-  email: string | null;
-  emailVerified: boolean;
-};
-
-export type AuthState = {
-  user: CloudUser | null;
-};
+export type RecordingReadResult = { audioBuffer: ArrayBuffer; mimeType: string };
+export type CloudUser = { uid: string; email: string | null; emailVerified: boolean };
+export type AuthState = { user: CloudUser | null };
+export type AuthInput = { email: string; password: string };
+export type MonitorSubmitResult = { accepted: boolean; reason?: "not_configured" };
 
 export type CloudSyncStatus = {
   mode: CloudMode;
@@ -78,19 +57,6 @@ export type CloudSyncStatus = {
   pendingRecordingUploads: number;
   lastSyncError: string | null;
 };
-
-export type AuthInput = {
-  email: string;
-  password: string;
-};
-
-export type CloudSyncUnsubscribe = () => void;
-
-export type CloudSyncChangeListener = () => void;
-
-export type HealthStatus = "ok" | "degraded" | "down" | "unknown";
-
-export type HealthService = "auth" | "firestore" | "storage" | "functions" | "recordingQueue";
 
 export type HealthCheckResult = {
   service: HealthService;
@@ -114,25 +80,15 @@ export type MonitorSnapshot = {
   checks: HealthCheckResult[];
 };
 
-export type MonitorSubmitResult = {
-  accepted: boolean;
-  reason?: "not_configured";
-};
-
 export type VocabApi = {
-  vocabulary: {
-    load(): Promise<VocabularyLibrary>;
-  };
+  vocabulary: { load(): Promise<VocabularyLibrary> };
   words: {
     list(filters?: WordListFilters): Promise<WordRecord[]>;
     create(input: WordInput): Promise<WordRecord>;
     update(id: string, input: WordInput): Promise<WordRecord>;
     delete(id: string): Promise<void>;
   };
-  tags: {
-    list(): Promise<TagRecord[]>;
-    create(name: string): Promise<TagRecord>;
-  };
+  tags: { list(): Promise<TagRecord[]>; create(name: string): Promise<TagRecord> };
   recordings: {
     saveForWord(input: RecordingSaveInput): Promise<WordRecord>;
     getPlaybackUrl(wordId: string): Promise<string | null>;
