@@ -90,12 +90,7 @@ export type CloudSyncChangeListener = () => void;
 
 export type HealthStatus = "ok" | "degraded" | "down" | "unknown";
 
-export type HealthService =
-  | "auth"
-  | "firestore"
-  | "storage"
-  | "functions"
-  | "recordingQueue";
+export type HealthService = "auth" | "firestore" | "storage" | "functions" | "recordingQueue";
 
 export type HealthCheckResult = {
   service: HealthService;

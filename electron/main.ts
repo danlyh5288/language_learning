@@ -11,9 +11,9 @@ protocol.registerSchemesAsPrivileged([
       standard: true,
       secure: true,
       stream: true,
-      supportFetchAPI: true
-    }
-  }
+      supportFetchAPI: true,
+    },
+  },
 ]);
 
 let mainWindow: BrowserWindow | null = null;
@@ -50,8 +50,8 @@ async function createWindow(): Promise<void> {
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
-      preload: path.join(__dirname, "preload.js")
-    }
+      preload: path.join(__dirname, "preload.js"),
+    },
   });
 
   mainWindow.once("ready-to-show", showMainWindow);
@@ -86,17 +86,27 @@ function setupProtocol(vocabularyStore: VocabularyStore): void {
 function setupIpc(vocabularyStore: VocabularyStore): void {
   ipcMain.handle("vocabulary:load", () => vocabularyStore.loadVocabulary());
 
-  ipcMain.handle("words:list", (_event, filters?: WordListFilters) => vocabularyStore.listWords(filters));
+  ipcMain.handle("words:list", (_event, filters?: WordListFilters) =>
+    vocabularyStore.listWords(filters),
+  );
   ipcMain.handle("words:create", (_event, input: WordInput) => vocabularyStore.createWord(input));
-  ipcMain.handle("words:update", (_event, id: string, input: WordInput) => vocabularyStore.updateWord(id, input));
+  ipcMain.handle("words:update", (_event, id: string, input: WordInput) =>
+    vocabularyStore.updateWord(id, input),
+  );
   ipcMain.handle("words:delete", (_event, id: string) => vocabularyStore.deleteWord(id));
 
   ipcMain.handle("tags:list", () => vocabularyStore.listTags());
   ipcMain.handle("tags:create", (_event, name: string) => vocabularyStore.createTag(name));
 
-  ipcMain.handle("recordings:saveForWord", (_event, input: RecordingSaveInput) => vocabularyStore.saveRecording(input));
-  ipcMain.handle("recordings:getPlaybackUrl", (_event, wordId: string) => vocabularyStore.getPlaybackUrl(wordId));
-  ipcMain.handle("recordings:readForWord", (_event, wordId: string) => vocabularyStore.readRecording(wordId));
+  ipcMain.handle("recordings:saveForWord", (_event, input: RecordingSaveInput) =>
+    vocabularyStore.saveRecording(input),
+  );
+  ipcMain.handle("recordings:getPlaybackUrl", (_event, wordId: string) =>
+    vocabularyStore.getPlaybackUrl(wordId),
+  );
+  ipcMain.handle("recordings:readForWord", (_event, wordId: string) =>
+    vocabularyStore.readRecording(wordId),
+  );
 }
 
 app.whenReady().then(async () => {

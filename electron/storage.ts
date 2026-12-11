@@ -11,7 +11,7 @@ import {
   type VocabularyLibrary,
   type WordInput,
   type WordListFilters,
-  type WordRecord
+  type WordRecord,
 } from "../shared/types";
 
 const TAG_COLORS = ["#2563eb", "#059669", "#7c3aed", "#d97706", "#dc2626", "#0891b2"];
@@ -34,7 +34,7 @@ export class VocabularyStore {
   loadVocabulary(): VocabularyLibrary {
     return {
       words: this.listWords(),
-      tags: this.listTags()
+      tags: this.listTags(),
     };
   }
 
@@ -57,7 +57,9 @@ export class VocabularyStore {
         params.push(`%${tagQuery}%`);
       }
     } else if (trimmedQuery.length > 0) {
-      where.push("(LOWER(w.text) LIKE LOWER(?) OR LOWER(w.tone_note) LIKE LOWER(?) OR LOWER(t.name) LIKE LOWER(?))");
+      where.push(
+        "(LOWER(w.text) LIKE LOWER(?) OR LOWER(w.tone_note) LIKE LOWER(?) OR LOWER(t.name) LIKE LOWER(?))",
+      );
       params.push(`%${trimmedQuery}%`, `%${trimmedQuery}%`, `%${trimmedQuery}%`);
     }
 
@@ -100,7 +102,7 @@ export class VocabularyStore {
         LEFT JOIN tags t ON t.id = w.tag_id
         WHERE w.id = ?
       `,
-      [id]
+      [id],
     )[0];
 
     return row ? mapWordRow(row) : null;
@@ -116,7 +118,7 @@ export class VocabularyStore {
         INSERT INTO words (id, text, tag_id, tone_note, created_at, updated_at)
         VALUES (?, ?, ?, ?, ?, ?)
       `,
-      [id, text, normalizeTagId(input.tagId), input.toneNote.trim(), now, now]
+      [id, text, normalizeTagId(input.tagId), input.toneNote.trim(), now, now],
     );
     this.persist();
 
@@ -134,7 +136,7 @@ export class VocabularyStore {
         SET text = ?, tag_id = ?, tone_note = ?, updated_at = ?
         WHERE id = ?
       `,
-      [text, normalizeTagId(input.tagId), input.toneNote.trim(), now, id]
+      [text, normalizeTagId(input.tagId), input.toneNote.trim(), now, id],
     );
     this.persist();
 
@@ -164,12 +166,12 @@ export class VocabularyStore {
         LEFT JOIN words w ON w.tag_id = t.id
         GROUP BY t.id, t.name, t.color
         ORDER BY LOWER(t.name)
-      `
+      `,
     ).map((row) => ({
       id: String(row.id),
       name: String(row.name),
       color: String(row.color),
-      wordCount: Number(row.wordCount ?? 0)
+      wordCount: Number(row.wordCount ?? 0),
     }));
   }
 
@@ -179,26 +181,39 @@ export class VocabularyStore {
       throw new Error("标签名称不能为空");
     }
 
-    const existing = this.select("SELECT id, name, color, 0 AS wordCount FROM tags WHERE LOWER(name) = LOWER(?)", [
-      normalizedName
-    ])[0];
+    const existing = this.select(
+      "SELECT id, name, color, 0 AS wordCount FROM tags WHERE LOWER(name) = LOWER(?)",
+      [normalizedName],
+    )[0];
 
     if (existing) {
       return {
         id: String(existing.id),
         name: String(existing.name),
         color: String(existing.color),
-        wordCount: Number(existing.wordCount ?? 0)
+        wordCount: Number(existing.wordCount ?? 0),
       };
     }
 
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
     const color = TAG_COLORS[this.listTags().length % TAG_COLORS.length];
-    this.run("INSERT INTO tags (id, name, color, created_at) VALUES (?, ?, ?, ?)", [id, normalizedName, color, now]);
+    this.run("INSERT INTO tags (id, name, color, created_at) VALUES (?, ?, ?, ?)", [
+      id,
+      normalizedName,
+      color,
+      now,
+    ]);
     this.persist();
 
-    return this.listTags().find((tag) => tag.id === id) ?? { id, name: normalizedName, color, wordCount: 0 };
+    return (
+      this.listTags().find((tag) => tag.id === id) ?? {
+        id,
+        name: normalizedName,
+        color,
+        wordCount: 0,
+      }
+    );
   }
 
   saveRecording(input: RecordingSaveInput): WordRecord {
@@ -218,7 +233,7 @@ export class VocabularyStore {
         SET audio_path = ?, audio_mime = ?, audio_duration_ms = ?, updated_at = ?
         WHERE id = ?
       `,
-      [filePath, input.mimeType, Math.max(0, Math.round(input.durationMs)), now, input.wordId]
+      [filePath, input.mimeType, Math.max(0, Math.round(input.durationMs)), now, input.wordId],
     );
     this.persist();
 
@@ -258,10 +273,16 @@ export class VocabularyStore {
     }
 
     const audioBuffer = fs.readFileSync(row.audio_path);
-    const mimeType = typeof row.audio_mime === "string" && row.audio_mime ? row.audio_mime : mimeTypeForPath(row.audio_path);
+    const mimeType =
+      typeof row.audio_mime === "string" && row.audio_mime
+        ? row.audio_mime
+        : mimeTypeForPath(row.audio_path);
     return {
-      audioBuffer: audioBuffer.buffer.slice(audioBuffer.byteOffset, audioBuffer.byteOffset + audioBuffer.byteLength),
-      mimeType
+      audioBuffer: audioBuffer.buffer.slice(
+        audioBuffer.byteOffset,
+        audioBuffer.byteOffset + audioBuffer.byteLength,
+      ),
+      mimeType,
     };
   }
 
@@ -346,7 +367,9 @@ export class VocabularyStore {
   }
 
   private getWordStorageRow(id: string): SqlRow | null {
-    return this.select("SELECT id, audio_path, audio_mime FROM words WHERE id = ?", [id])[0] ?? null;
+    return (
+      this.select("SELECT id, audio_path, audio_mime FROM words WHERE id = ?", [id])[0] ?? null
+    );
   }
 
   private removeRecordingFile(filePath: SqlValue): void {
@@ -366,7 +389,7 @@ export class VocabularyStore {
 
 export async function createVocabularyStore(userDataPath: string): Promise<VocabularyStore> {
   const SQL: SqlJsStatic = await initSqlJs({
-    locateFile: (file) => path.join(__dirname, "..", "..", "node_modules", "sql.js", "dist", file)
+    locateFile: (file) => path.join(__dirname, "..", "..", "node_modules", "sql.js", "dist", file),
   });
   const dataDir = path.join(userDataPath, "data");
   const dbPath = path.join(dataDir, "vocabulary.sqlite");
@@ -430,9 +453,12 @@ function mapWordRow(row: SqlRow): WordRecord {
     tagName: row.tagName ? String(row.tagName) : null,
     tagColor: row.tagColor ? String(row.tagColor) : null,
     toneNote: String(row.toneNote ?? ""),
-    audioDurationMs: row.audioDurationMs === null || row.audioDurationMs === undefined ? null : Number(row.audioDurationMs),
+    audioDurationMs:
+      row.audioDurationMs === null || row.audioDurationMs === undefined
+        ? null
+        : Number(row.audioDurationMs),
     hasRecording: Number(row.hasRecording) === 1,
     createdAt: String(row.createdAt),
-    updatedAt: String(row.updatedAt)
+    updatedAt: String(row.updatedAt),
   };
 }

@@ -28,7 +28,7 @@ type StripeSubscriptionWithUid = Stripe.Subscription & {
 export const stripeWebhook = onRequest(
   {
     secrets: [stripeWebhookSecret, stripeSecretKey],
-    cors: false
+    cors: false,
   },
   async (request, response) => {
     if (request.method !== "POST") {
@@ -45,7 +45,11 @@ export const stripeWebhook = onRequest(
     const stripe = new Stripe(stripeSecretKey.value());
     let event: Stripe.Event;
     try {
-      event = stripe.webhooks.constructEvent(request.rawBody, signature, stripeWebhookSecret.value());
+      event = stripe.webhooks.constructEvent(
+        request.rawBody,
+        signature,
+        stripeWebhookSecret.value(),
+      );
     } catch (caught) {
       logger.warn("Rejected Stripe webhook", caught);
       response.status(400).send("Invalid Stripe signature");
@@ -60,45 +64,52 @@ export const stripeWebhook = onRequest(
       const subscription = event.data.object as StripeSubscriptionWithUid;
       const uid = subscription.metadata.firebaseUid;
       if (!uid) {
-        logger.warn("Stripe subscription missing firebaseUid metadata", { subscriptionId: subscription.id });
+        logger.warn("Stripe subscription missing firebaseUid metadata", {
+          subscriptionId: subscription.id,
+        });
         response.status(200).send("Ignored subscription without firebaseUid");
         return;
       }
 
       const active = ["active", "trialing"].includes(subscription.status);
       const currentPeriodEnd = subscription.items.data[0]?.current_period_end ?? null;
-      await getFirestore().doc(`users/${uid}/entitlements/cloudSync`).set(
-        {
-          active,
-          source: "stripe",
-          stripeSubscriptionId: subscription.id,
-          updatedAt: new Date().toISOString(),
-          expiresAt: currentPeriodEnd ? new Date(currentPeriodEnd * 1000).toISOString() : null
-        },
-        { merge: true }
-      );
+      await getFirestore()
+        .doc(`users/${uid}/entitlements/cloudSync`)
+        .set(
+          {
+            active,
+            source: "stripe",
+            stripeSubscriptionId: subscription.id,
+            updatedAt: new Date().toISOString(),
+            expiresAt: currentPeriodEnd ? new Date(currentPeriodEnd * 1000).toISOString() : null,
+          },
+          { merge: true },
+        );
     }
 
     response.status(200).send("ok");
-  }
+  },
 );
 
-export const cleanupReplacedRecording = onDocumentUpdated("users/{uid}/words/{wordId}", async (event) => {
-  const beforePath = event.data?.before.data()?.recording?.storagePath as string | undefined;
-  const afterPath = event.data?.after.data()?.recording?.storagePath as string | undefined;
-  if (!beforePath || beforePath === afterPath) {
-    return;
-  }
-  try {
-    await getStorage().bucket().file(beforePath).delete({ ignoreNotFound: true });
-  } catch (caught) {
-    logger.warn("Failed to delete replaced recording", { beforePath, error: caught });
-  }
-});
+export const cleanupReplacedRecording = onDocumentUpdated(
+  "users/{uid}/words/{wordId}",
+  async (event) => {
+    const beforePath = event.data?.before.data()?.recording?.storagePath as string | undefined;
+    const afterPath = event.data?.after.data()?.recording?.storagePath as string | undefined;
+    if (!beforePath || beforePath === afterPath) {
+      return;
+    }
+    try {
+      await getStorage().bucket().file(beforePath).delete({ ignoreNotFound: true });
+    } catch (caught) {
+      logger.warn("Failed to delete replaced recording", { beforePath, error: caught });
+    }
+  },
+);
 
 export const monitorHealth = onRequest(
   {
-    cors: true
+    cors: true,
   },
   (request, response) => {
     if (request.method !== "GET") {
@@ -108,14 +119,14 @@ export const monitorHealth = onRequest(
     response.status(200).json({
       ok: true,
       checkedAt: new Date().toISOString(),
-      version: process.env.K_REVISION ?? "local"
+      version: process.env.K_REVISION ?? "local",
     });
-  }
+  },
 );
 
 export const monitorIngest = onRequest(
   {
-    cors: true
+    cors: true,
   },
   async (request, response) => {
     if (request.method !== "POST") {
@@ -153,21 +164,26 @@ export const monitorIngest = onRequest(
 
     const event = sanitizeMonitorSnapshot(request.body, uid);
     try {
-      const ingestResponse = await fetch(`${config.endpoint}/api/${config.org}/${config.stream}/_json`, {
-        method: "POST",
-        headers: {
-          "authorization": `Basic ${Buffer.from(`${config.username}:${config.password}`).toString("base64")}`,
-          "content-type": "application/json"
+      const ingestResponse = await fetch(
+        `${config.endpoint}/api/${config.org}/${config.stream}/_json`,
+        {
+          method: "POST",
+          headers: {
+            authorization: `Basic ${Buffer.from(`${config.username}:${config.password}`).toString("base64")}`,
+            "content-type": "application/json",
+          },
+          body: JSON.stringify([event]),
         },
-        body: JSON.stringify([event])
-      });
+      );
       if (!ingestResponse.ok) {
         const body = await ingestResponse.text().catch(() => "");
         logger.warn("OpenObserve monitor ingest failed", {
           status: ingestResponse.status,
-          body: truncate(body, 500)
+          body: truncate(body, 500),
         });
-        response.status(502).json({ accepted: false, error: `OpenObserve returned HTTP ${ingestResponse.status}` });
+        response
+          .status(502)
+          .json({ accepted: false, error: `OpenObserve returned HTTP ${ingestResponse.status}` });
         return;
       }
     } catch (caught) {
@@ -177,7 +193,7 @@ export const monitorIngest = onRequest(
     }
 
     response.status(200).json({ accepted: true });
-  }
+  },
 );
 
 function openObserveConfig(): {
@@ -202,7 +218,9 @@ function openObserveConfig(): {
 function sanitizeMonitorSnapshot(raw: unknown, uid: string): Record<string, unknown> {
   const input = isRecord(raw) ? raw : {};
   const now = new Date().toISOString();
-  const checks = Array.isArray(input.checks) ? input.checks.slice(0, 10).map(sanitizeHealthCheck) : [];
+  const checks = Array.isArray(input.checks)
+    ? input.checks.slice(0, 10).map(sanitizeHealthCheck)
+    : [];
   const overallStatus = summarizeStatus(checks.map((check) => String(check.status)));
 
   return {
@@ -217,7 +235,7 @@ function sanitizeMonitorSnapshot(raw: unknown, uid: string): Record<string, unkn
     pendingRecordingUploads: safeInteger(input.pendingRecordingUploads, 0, 10_000),
     failedRecordingUploads: safeInteger(input.failedRecordingUploads, 0, 10_000),
     overallStatus,
-    checks
+    checks,
   };
 }
 
@@ -229,7 +247,7 @@ function sanitizeHealthCheck(raw: unknown): Record<string, unknown> {
     latencyMs: input.latencyMs === null ? null : safeInteger(input.latencyMs, 0, 60_000),
     checkedAt: isoString(input.checkedAt) ?? new Date().toISOString(),
     message: safeText(input.message, 160, ""),
-    errorCode: input.errorCode === null ? null : safeText(input.errorCode, 80, null)
+    errorCode: input.errorCode === null ? null : safeText(input.errorCode, 80, null),
   };
 }
 

@@ -1,7 +1,13 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { CloudSyncStatus, MonitorSnapshot, MonitorSubmitResult, VocabApi, WordRecord } from "../shared/types";
+import type {
+  CloudSyncStatus,
+  MonitorSnapshot,
+  MonitorSubmitResult,
+  VocabApi,
+  WordRecord,
+} from "../shared/types";
 
 const mockApi = vi.hoisted(() => {
   const signedInUser = { uid: "user-1", email: "learner@example.com", emailVerified: false };
@@ -13,7 +19,7 @@ const mockApi = vi.hoisted(() => {
     isOnline: true,
     isSyncing: false,
     pendingRecordingUploads: 0,
-    lastSyncError: null
+    lastSyncError: null,
   };
 
   return {
@@ -39,91 +45,94 @@ const mockApi = vi.hoisted(() => {
     disable: vi.fn(async () => status),
     refresh: vi.fn(async () => status),
     subscribe: vi.fn(),
-    getMonitorSnapshot: vi.fn(async () => ({
-      schemaVersion: 1,
-      appVersion: "test",
-      platform: "web",
-      checkedAt: "2026-06-24T10:00:00.000Z",
-      mode: "cloud",
-      uidHash: "hash-1",
-      isOnline: true,
-      pendingRecordingUploads: 1,
-      failedRecordingUploads: 0,
-      checks: [
-        {
-          service: "auth",
-          status: "ok",
-          latencyMs: 4,
+    getMonitorSnapshot: vi.fn(
+      async () =>
+        ({
+          schemaVersion: 1,
+          appVersion: "test",
+          platform: "web",
           checkedAt: "2026-06-24T10:00:00.000Z",
-          message: "active Firebase auth session",
-          errorCode: null
-        },
-        {
-          service: "functions",
-          status: "degraded",
-          latencyMs: 120,
-          checkedAt: "2026-06-24T10:00:00.000Z",
-          message: "monitorHealth returned HTTP 503",
-          errorCode: "http-503"
-        }
-      ]
-    } satisfies MonitorSnapshot)),
-    submitMonitorSnapshot: vi.fn(async () => ({ accepted: true }) as MonitorSubmitResult)
+          mode: "cloud",
+          uidHash: "hash-1",
+          isOnline: true,
+          pendingRecordingUploads: 1,
+          failedRecordingUploads: 0,
+          checks: [
+            {
+              service: "auth",
+              status: "ok",
+              latencyMs: 4,
+              checkedAt: "2026-06-24T10:00:00.000Z",
+              message: "active Firebase auth session",
+              errorCode: null,
+            },
+            {
+              service: "functions",
+              status: "degraded",
+              latencyMs: 120,
+              checkedAt: "2026-06-24T10:00:00.000Z",
+              message: "monitorHealth returned HTTP 503",
+              errorCode: "http-503",
+            },
+          ],
+        }) satisfies MonitorSnapshot,
+    ),
+    submitMonitorSnapshot: vi.fn(async () => ({ accepted: true }) as MonitorSubmitResult),
   };
 });
 
 vi.mock("./api", () => ({
   api: {
     vocabulary: {
-      load: mockApi.vocabularyLoad
+      load: mockApi.vocabularyLoad,
     },
     words: {
       list: mockApi.wordsList,
       create: mockApi.wordsCreate,
       update: mockApi.wordsUpdate,
-      delete: mockApi.wordsDelete
+      delete: mockApi.wordsDelete,
     },
     tags: {
       list: mockApi.tagsList,
-      create: mockApi.tagsCreate
+      create: mockApi.tagsCreate,
     },
     recordings: {
       saveForWord: mockApi.saveForWord,
-      getPlaybackUrl: mockApi.getPlaybackUrl
+      getPlaybackUrl: mockApi.getPlaybackUrl,
     },
     auth: {
       getState: mockApi.getAuthState,
       signIn: mockApi.signIn,
       signUp: mockApi.signUp,
       sendVerificationEmail: mockApi.sendVerificationEmail,
-      signOut: mockApi.signOut
+      signOut: mockApi.signOut,
     },
     cloudSync: {
       getStatus: mockApi.getStatus,
       enable: mockApi.enable,
       disable: mockApi.disable,
       refresh: mockApi.refresh,
-      subscribe: mockApi.subscribe
+      subscribe: mockApi.subscribe,
     },
     monitor: {
       getSnapshot: mockApi.getMonitorSnapshot,
-      submitSnapshot: mockApi.submitMonitorSnapshot
-    }
+      submitSnapshot: mockApi.submitMonitorSnapshot,
+    },
   } satisfies VocabApi,
-  isElectronRuntime: false
+  isElectronRuntime: false,
 }));
 
 import App from "./App";
 
 async function openAccountMenu(
   user: ReturnType<typeof userEvent.setup>,
-  triggerName: string | RegExp = /Sign in \/ Sign up|learner/
+  triggerName: string | RegExp = /Sign in \/ Sign up|learner/,
 ) {
   const account = await screen.findByRole("region", { name: "Account" });
   await user.click(within(account).getByRole("button", { name: triggerName }));
   return {
     account,
-    menu: await screen.findByRole("menu")
+    menu: await screen.findByRole("menu"),
   };
 }
 
@@ -137,7 +146,7 @@ describe("Cloud auth panel", () => {
       isOnline: true,
       isSyncing: false,
       pendingRecordingUploads: 0,
-      lastSyncError: null
+      lastSyncError: null,
     } satisfies CloudSyncStatus);
     mockApi.vocabularyLoad.mockReset();
     mockApi.vocabularyLoad.mockResolvedValue({ words: [], tags: [] });
@@ -156,7 +165,7 @@ describe("Cloud auth panel", () => {
         mode: "local",
         user: mockApi.signedInUser,
         isEntitled: true,
-        isEnabled: false
+        isEnabled: false,
       } satisfies Partial<CloudSyncStatus>);
       return { user: mockApi.signedInUser };
     });
@@ -166,7 +175,7 @@ describe("Cloud auth panel", () => {
         mode: "local",
         user: mockApi.signedInUser,
         isEntitled: true,
-        isEnabled: false
+        isEnabled: false,
       } satisfies Partial<CloudSyncStatus>);
       return { user: mockApi.signedInUser };
     });
@@ -180,7 +189,7 @@ describe("Cloud auth panel", () => {
         mode: "cloud",
         user: mockApi.signedInUser,
         isEntitled: true,
-        isEnabled: true
+        isEnabled: true,
       } satisfies Partial<CloudSyncStatus>);
       return mockApi.status;
     });
@@ -204,8 +213,14 @@ describe("Cloud auth panel", () => {
 
     const { account, menu } = await openAccountMenu(user);
 
-    expect(within(menu).getByRole("menuitem", { name: "Sign up" })).not.toHaveAttribute("aria-disabled", "true");
-    expect(within(menu).getByRole("menuitem", { name: "Sign in" })).not.toHaveAttribute("aria-disabled", "true");
+    expect(within(menu).getByRole("menuitem", { name: "Sign up" })).not.toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    expect(within(menu).getByRole("menuitem", { name: "Sign in" })).not.toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     expect(screen.queryByLabelText("Cloud sync email")).not.toBeInTheDocument();
 
     await user.click(within(menu).getByRole("menuitem", { name: "Sign in" }));
@@ -213,7 +228,9 @@ describe("Cloud auth panel", () => {
     const modal = await screen.findByRole("dialog", { name: "Sign in" });
     const submitButton = within(modal).getByRole("button", { name: "Sign in" });
 
-    expect(within(modal).getByText("Enter an email and a password with at least 6 characters")).toBeInTheDocument();
+    expect(
+      within(modal).getByText("Enter an email and a password with at least 6 characters"),
+    ).toBeInTheDocument();
     expect(submitButton).toBeDisabled();
 
     await user.type(within(modal).getByLabelText("Cloud sync email"), "learner@example.com");
@@ -230,7 +247,7 @@ describe("Cloud auth panel", () => {
 
     expect(mockApi.signIn).toHaveBeenCalledWith({
       email: "learner@example.com",
-      password: "123456"
+      password: "123456",
     });
     expect(await within(account).findByText("learner")).toBeInTheDocument();
     expect(await screen.findByText("Signed in with cloud sync enabled")).toBeInTheDocument();
@@ -251,7 +268,9 @@ describe("Cloud auth panel", () => {
     await user.type(within(modal).getByLabelText("Cloud sync password"), "123456");
     await user.click(within(modal).getByRole("button", { name: "Sign up" }));
 
-    expect(await within(modal).findByRole("alert")).toHaveTextContent("This email is already registered. Sign in instead.");
+    expect(await within(modal).findByRole("alert")).toHaveTextContent(
+      "This email is already registered. Sign in instead.",
+    );
   });
 
   it("keeps the user signed in when cloud activation fails after login", async () => {
@@ -271,9 +290,14 @@ describe("Cloud auth panel", () => {
     expect(await within(account).findByText("learner")).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Sign in" })).not.toBeInTheDocument();
     expect(mockApi.enable).toHaveBeenCalledTimes(1);
-    expect(await within(account).findByRole("alert")).toHaveTextContent("Signed in, but cloud sync could not be enabled");
+    expect(await within(account).findByRole("alert")).toHaveTextContent(
+      "Signed in, but cloud sync could not be enabled",
+    );
     const reopened = await openAccountMenu(user, /learner/);
-    expect(within(reopened.menu).getByRole("menuitem", { name: "Enable" })).not.toHaveAttribute("aria-disabled", "true");
+    expect(within(reopened.menu).getByRole("menuitem", { name: "Enable" })).not.toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   });
 
   it("keeps passive cloud status failures out of the account dock after sign-in", async () => {
@@ -295,8 +319,12 @@ describe("Cloud auth panel", () => {
     expect(await within(account).findByText("learner")).toBeInTheDocument();
     await waitFor(() => expect(mockApi.getStatus).toHaveBeenCalledTimes(3));
     const reopened = await openAccountMenu(user, /learner/);
-    expect(within(reopened.menu).queryByRole("menuitem", { name: "Sign up" })).not.toBeInTheDocument();
-    expect(within(reopened.menu).queryByRole("menuitem", { name: "Sign in" })).not.toBeInTheDocument();
+    expect(
+      within(reopened.menu).queryByRole("menuitem", { name: "Sign up" }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(reopened.menu).queryByRole("menuitem", { name: "Sign in" }),
+    ).not.toBeInTheDocument();
     expect(within(account).queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -304,7 +332,7 @@ describe("Cloud auth panel", () => {
     const user = userEvent.setup();
     Object.assign(mockApi.status, {
       user: { uid: "user-1", email: "learner@example.com", emailVerified: true },
-      isEntitled: false
+      isEntitled: false,
     } satisfies Partial<CloudSyncStatus>);
     mockApi.refresh.mockRejectedValueOnce({ code: "unavailable" });
 
@@ -313,7 +341,9 @@ describe("Cloud auth panel", () => {
     const { account, menu } = await openAccountMenu(user, /learner/);
     await user.click(within(menu).getByRole("menuitem", { name: "Refresh cloud sync" }));
 
-    expect(await within(account).findByRole("alert")).toHaveTextContent("Cannot connect to Firebase. Check your network and try again.");
+    expect(await within(account).findByRole("alert")).toHaveTextContent(
+      "Cannot connect to Firebase. Check your network and try again.",
+    );
   });
 
   it("allows cloud sync for unverified users and can resend verification", async () => {
@@ -322,7 +352,7 @@ describe("Cloud auth panel", () => {
       user: { uid: "user-1", email: "learner@example.com", emailVerified: false },
       mode: "cloud",
       isEntitled: true,
-      isEnabled: true
+      isEnabled: true,
     } satisfies Partial<CloudSyncStatus>);
 
     render(<App />);
@@ -334,7 +364,10 @@ describe("Cloud auth panel", () => {
     expect(within(account).queryByRole("button", { name: "Sign in" })).not.toBeInTheDocument();
     const { menu } = await openAccountMenu(user, /learner/);
     expect(within(menu).getByText("learner@example.com")).toBeInTheDocument();
-    expect(within(menu).getByRole("menuitem", { name: "Disable" })).not.toHaveAttribute("aria-disabled", "true");
+    expect(within(menu).getByRole("menuitem", { name: "Disable" })).not.toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
 
     await user.click(within(menu).getByRole("menuitem", { name: "Resend verification email" }));
 
@@ -353,13 +386,13 @@ describe("Cloud auth panel", () => {
       audioDurationMs: null,
       hasRecording: false,
       createdAt: "2026-06-24T10:00:00.000Z",
-      updatedAt: "2026-06-24T10:00:00.000Z"
+      updatedAt: "2026-06-24T10:00:00.000Z",
     };
     Object.assign(mockApi.status, {
       user: { uid: "user-1", email: "learner@example.com", emailVerified: false },
       mode: "cloud",
       isEntitled: true,
-      isEnabled: true
+      isEnabled: true,
     } satisfies Partial<CloudSyncStatus>);
     mockApi.vocabularyLoad
       .mockResolvedValueOnce({ words: [], tags: [] })
@@ -388,7 +421,7 @@ describe("Cloud auth panel", () => {
           audioDurationMs: null,
           hasRecording: false,
           createdAt: "2026-06-24T10:00:00.000Z",
-          updatedAt: "2026-06-24T10:00:00.000Z"
+          updatedAt: "2026-06-24T10:00:00.000Z",
         },
         {
           id: "word-2",
@@ -400,9 +433,9 @@ describe("Cloud auth panel", () => {
           audioDurationMs: null,
           hasRecording: false,
           createdAt: "2026-06-24T10:01:00.000Z",
-          updatedAt: "2026-06-24T10:01:00.000Z"
-        }
-      ]
+          updatedAt: "2026-06-24T10:01:00.000Z",
+        },
+      ],
     });
 
     render(<App />);
@@ -423,7 +456,7 @@ describe("Cloud auth panel", () => {
       user: { uid: "user-1", email: "learner@example.com", emailVerified: true },
       mode: "cloud",
       isEntitled: true,
-      isEnabled: true
+      isEnabled: true,
     } satisfies Partial<CloudSyncStatus>);
 
     render(<App />);
@@ -438,18 +471,23 @@ describe("Cloud auth panel", () => {
 
     await user.click(within(dialog).getByRole("button", { name: "Submit" }));
 
-    expect(mockApi.submitMonitorSnapshot).toHaveBeenCalledWith(await mockApi.getMonitorSnapshot.mock.results[0].value);
+    expect(mockApi.submitMonitorSnapshot).toHaveBeenCalledWith(
+      await mockApi.getMonitorSnapshot.mock.results[0].value,
+    );
     expect(await within(dialog).findByText("Diagnostics submitted")).toBeInTheDocument();
   });
 
   it("treats missing OpenObserve config as a skipped diagnostics upload", async () => {
     const user = userEvent.setup();
-    mockApi.submitMonitorSnapshot.mockResolvedValueOnce({ accepted: false, reason: "not_configured" });
+    mockApi.submitMonitorSnapshot.mockResolvedValueOnce({
+      accepted: false,
+      reason: "not_configured",
+    });
     Object.assign(mockApi.status, {
       user: { uid: "user-1", email: "learner@example.com", emailVerified: true },
       mode: "cloud",
       isEntitled: true,
-      isEnabled: true
+      isEnabled: true,
     } satisfies Partial<CloudSyncStatus>);
 
     render(<App />);
@@ -460,7 +498,11 @@ describe("Cloud auth panel", () => {
     const dialog = await screen.findByRole("dialog", { name: "Service health" });
     await user.click(await within(dialog).findByRole("button", { name: "Submit" }));
 
-    expect(await within(dialog).findByText("OpenObserve is not configured; diagnostics were not submitted")).toBeInTheDocument();
+    expect(
+      await within(dialog).findByText(
+        "OpenObserve is not configured; diagnostics were not submitted",
+      ),
+    ).toBeInTheDocument();
     expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -476,13 +518,13 @@ describe("Cloud auth panel", () => {
       audioDurationMs: null,
       hasRecording: false,
       createdAt: "2026-06-24T10:00:00.000Z",
-      updatedAt: "2026-06-24T10:00:00.000Z"
+      updatedAt: "2026-06-24T10:00:00.000Z",
     };
     Object.assign(mockApi.status, {
       user: { uid: "user-1", email: "learner@example.com", emailVerified: false },
       mode: "cloud",
       isEntitled: true,
-      isEnabled: true
+      isEnabled: true,
     } satisfies Partial<CloudSyncStatus>);
     mockApi.vocabularyLoad.mockResolvedValue({ words: [], tags: [] });
     mockApi.wordsCreate.mockImplementation(async () => new Promise<WordRecord>(() => undefined));

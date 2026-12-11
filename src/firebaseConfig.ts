@@ -14,7 +14,7 @@ const REQUIRED_ENV_KEYS = [
   "VITE_FIREBASE_PROJECT_ID",
   "VITE_FIREBASE_STORAGE_BUCKET",
   "VITE_FIREBASE_MESSAGING_SENDER_ID",
-  "VITE_FIREBASE_APP_ID"
+  "VITE_FIREBASE_APP_ID",
 ] as const;
 
 export function getFirebaseWebConfig(): FirebaseWebConfig {
@@ -22,7 +22,9 @@ export function getFirebaseWebConfig(): FirebaseWebConfig {
   const missing = REQUIRED_ENV_KEYS.filter((key) => !isConfigured(values[key]));
 
   if (missing.length > 0) {
-    throw new Error(`Firebase Web 配置缺失：${missing.join(", ")}。请复制 .env.example 到 .env.local 并填写 Firebase Web app config。`);
+    throw new Error(
+      `Firebase Web 配置缺失：${missing.join(", ")}。请复制 .env.example 到 .env.local 并填写 Firebase Web app config。`,
+    );
   }
 
   const measurementId = envValue("VITE_FIREBASE_MEASUREMENT_ID");
@@ -32,7 +34,7 @@ export function getFirebaseWebConfig(): FirebaseWebConfig {
     projectId: values.VITE_FIREBASE_PROJECT_ID,
     storageBucket: values.VITE_FIREBASE_STORAGE_BUCKET,
     messagingSenderId: values.VITE_FIREBASE_MESSAGING_SENDER_ID,
-    appId: values.VITE_FIREBASE_APP_ID
+    appId: values.VITE_FIREBASE_APP_ID,
   };
 
   return isConfigured(measurementId) ? { ...config, measurementId } : config;

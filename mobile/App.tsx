@@ -3,12 +3,36 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { SQLiteProvider, useSQLiteContext } from "expo-sqlite";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import type { CloudSyncStatus } from "../shared/types";
-import { createExpoDatabaseAdapter, migrateVocabularyDb, VocabularyRepository } from "./src/data/vocabularyRepository";
-import { FirebaseMobileSession, FirebaseVocabularyRepository } from "./src/data/firebaseVocabularyRepository";
+import {
+  createExpoDatabaseAdapter,
+  migrateVocabularyDb,
+  VocabularyRepository,
+} from "./src/data/vocabularyRepository";
+import {
+  FirebaseMobileSession,
+  FirebaseVocabularyRepository,
+} from "./src/data/firebaseVocabularyRepository";
 import { expoRecordingFiles } from "./src/data/recordingFiles";
-import { Check, Cloud, ListMusic, LogIn, LogOut, Plus, RefreshCw, UserRound } from "./src/components/icons";
+import {
+  Check,
+  Cloud,
+  ListMusic,
+  LogIn,
+  LogOut,
+  Plus,
+  RefreshCw,
+  UserRound,
+} from "./src/components/icons";
 import { VocabularyScreen } from "./src/screens/VocabularyScreen";
 import { colors, styles } from "./src/theme";
 
@@ -18,7 +42,10 @@ type AuthMode = "signIn" | "signUp";
 export default function App() {
   return (
     <SafeAreaProvider>
-      <SQLiteProvider databaseName="vocabulary.sqlite" onInit={(db) => migrateVocabularyDb(createExpoDatabaseAdapter(db))}>
+      <SQLiteProvider
+        databaseName="vocabulary.sqlite"
+        onInit={(db) => migrateVocabularyDb(createExpoDatabaseAdapter(db))}
+      >
         <StatusBar style="dark" />
         <RepositoryBackedApp />
       </SQLiteProvider>
@@ -43,9 +70,12 @@ function RepositoryBackedApp() {
   const [isCloudBusy, setIsCloudBusy] = useState(false);
   const repository = isCloudEnabled ? firebaseRepository : localRepository;
 
-  const refreshCloudStatus = useCallback(async (enabledOverride?: boolean) => {
-    setCloudStatus(await firebaseSession.getStatus(enabledOverride ?? isCloudEnabled));
-  }, [firebaseSession, isCloudEnabled]);
+  const refreshCloudStatus = useCallback(
+    async (enabledOverride?: boolean) => {
+      setCloudStatus(await firebaseSession.getStatus(enabledOverride ?? isCloudEnabled));
+    },
+    [firebaseSession, isCloudEnabled],
+  );
 
   useEffect(() => {
     void refreshCloudStatus().catch((caught) => setCloudError(errorMessage(caught)));
@@ -90,46 +120,59 @@ function RepositoryBackedApp() {
                 return;
               }
               const isSignIn = authMode === "signIn";
+              void runCloudAction(
+                async () => {
+                  if (isSignIn) {
+                    await firebaseSession.signIn({ email, password });
+                  } else {
+                    await firebaseSession.signUp({ email, password });
+                  }
+                  await firebaseRepository.importLocalLibrary(localRepository);
+                  setIsCloudEnabled(true);
+                  setPassword("");
+                  return true;
+                },
+                isSignIn ? "已登录并开启云同步" : "已注册并开启云同步",
+              );
+            }}
+            onSendVerificationEmail={() =>
               void runCloudAction(async () => {
-                if (isSignIn) {
-                  await firebaseSession.signIn({ email, password });
-                } else {
-                  await firebaseSession.signUp({ email, password });
+                await firebaseSession.sendVerificationEmail();
+              }, "验证邮件已发送")
+            }
+            onSignOut={() =>
+              void runCloudAction(async () => {
+                await firebaseSession.signOut();
+                setIsCloudEnabled(false);
+                setPassword("");
+                return false;
+              }, "已退出登录")
+            }
+            onEnable={() =>
+              void runCloudAction(async () => {
+                const user = firebaseSession.getCurrentUser();
+                if (!user) {
+                  throw new Error("请先登录后再开启云同步");
                 }
                 await firebaseRepository.importLocalLibrary(localRepository);
                 setIsCloudEnabled(true);
-                setPassword("");
                 return true;
-              }, isSignIn ? "已登录并开启云同步" : "已注册并开启云同步");
-            }}
-            onSendVerificationEmail={() => void runCloudAction(async () => {
-              await firebaseSession.sendVerificationEmail();
-            }, "验证邮件已发送")}
-            onSignOut={() => void runCloudAction(async () => {
-              await firebaseSession.signOut();
-              setIsCloudEnabled(false);
-              setPassword("");
-              return false;
-            }, "已退出登录")}
-            onEnable={() => void runCloudAction(async () => {
-              const user = firebaseSession.getCurrentUser();
-              if (!user) {
-                throw new Error("请先登录后再开启云同步");
-              }
-              await firebaseRepository.importLocalLibrary(localRepository);
-              setIsCloudEnabled(true);
-              return true;
-            }, "已开启云同步")}
-            onDisable={() => void runCloudAction(async () => {
-              setIsCloudEnabled(false);
-              return false;
-            }, "已切回本地模式")}
-            onRefresh={() => void runCloudAction(async () => {
-              if (isCloudEnabled && firebaseSession.getCurrentUser()) {
-                await firebaseRepository.processRecordingQueue();
-              }
-              return isCloudEnabled;
-            }, "云同步已刷新")}
+              }, "已开启云同步")
+            }
+            onDisable={() =>
+              void runCloudAction(async () => {
+                setIsCloudEnabled(false);
+                return false;
+              }, "已切回本地模式")
+            }
+            onRefresh={() =>
+              void runCloudAction(async () => {
+                if (isCloudEnabled && firebaseSession.getCurrentUser()) {
+                  await firebaseRepository.processRecordingQueue();
+                }
+                return isCloudEnabled;
+              }, "云同步已刷新")
+            }
           />
         )}
       </View>
@@ -173,7 +216,7 @@ function AccountScreen({
   onSignOut,
   onEnable,
   onDisable,
-  onRefresh
+  onRefresh,
 }: AccountScreenProps) {
   const signedIn = Boolean(status?.user);
   const emailVerified = status?.user?.emailVerified ?? false;
@@ -186,13 +229,17 @@ function AccountScreen({
     : signedIn
       ? "已登录 · 云同步已停用"
       : "本地移动模式";
-  const authHelpText = password.length > 0 && password.length < 6
-    ? "密码至少 6 位。"
-    : "登录后会把本机词库导入云端，并在手机上切换到云同步模式。";
+  const authHelpText =
+    password.length > 0 && password.length < 6
+      ? "密码至少 6 位。"
+      : "登录后会把本机词库导入云端，并在手机上切换到云同步模式。";
 
   return (
     <SafeAreaView style={styles.accountSafeArea} edges={["top", "left", "right"]}>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.accountKeyboard}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={styles.accountKeyboard}
+      >
         <ScrollView
           style={styles.accountScroll}
           contentContainerStyle={styles.accountContent}
@@ -213,7 +260,9 @@ function AccountScreen({
                   </View>
                   <View style={styles.accountProfileCopy}>
                     <Text style={styles.accountCardTitle}>已登录</Text>
-                    <Text style={styles.accountEmail} numberOfLines={1}>{status?.user?.email ?? "云同步账号"}</Text>
+                    <Text style={styles.accountEmail} numberOfLines={1}>
+                      {status?.user?.email ?? "云同步账号"}
+                    </Text>
                   </View>
                 </View>
                 {!emailVerified ? (
@@ -227,9 +276,18 @@ function AccountScreen({
               <View style={styles.accountCard}>
                 <Text style={styles.accountSectionTitle}>云同步</Text>
                 <AccountAction
-                  icon={<Cloud size={18} color={status?.isEnabled ? colors.warning : colors.primaryStrong} />}
+                  icon={
+                    <Cloud
+                      size={18}
+                      color={status?.isEnabled ? colors.warning : colors.primaryStrong}
+                    />
+                  }
                   label={status?.isEnabled ? "停用云同步" : "开启云同步"}
-                  detail={status?.isEnabled ? "保留账号登录，词库回到本地模式。" : "导入本机词库，并从云端读取词条。"}
+                  detail={
+                    status?.isEnabled
+                      ? "保留账号登录，词库回到本地模式。"
+                      : "导入本机词库，并从云端读取词条。"
+                  }
                   disabled={busy}
                   danger={Boolean(status?.isEnabled)}
                   onPress={status?.isEnabled ? onDisable : onEnable}
@@ -294,19 +352,33 @@ function AccountScreen({
                 <Pressable
                   accessibilityRole="button"
                   disabled={busy}
-                  style={[styles.accountSecondaryButton, busy ? styles.accountButtonDisabled : null]}
+                  style={[
+                    styles.accountSecondaryButton,
+                    busy ? styles.accountButtonDisabled : null,
+                  ]}
                   onPress={() => onAuthModeChange(isSignIn ? "signUp" : "signIn")}
                 >
-                  <Text style={styles.accountSecondaryButtonText}>{isSignIn ? "创建账号" : "已有账号登录"}</Text>
+                  <Text style={styles.accountSecondaryButtonText}>
+                    {isSignIn ? "创建账号" : "已有账号登录"}
+                  </Text>
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
                   disabled={!canSubmitAuth}
-                  style={[styles.accountPrimaryButton, !canSubmitAuth ? styles.accountButtonDisabled : null]}
+                  style={[
+                    styles.accountPrimaryButton,
+                    !canSubmitAuth ? styles.accountButtonDisabled : null,
+                  ]}
                   onPress={onSubmitAuth}
                 >
-                  {isSignIn ? <LogIn size={17} color="#ffffff" /> : <Plus size={17} color="#ffffff" />}
-                  <Text style={styles.accountPrimaryButtonText}>{busy ? "处理中" : isSignIn ? "登录" : "注册"}</Text>
+                  {isSignIn ? (
+                    <LogIn size={17} color="#ffffff" />
+                  ) : (
+                    <Plus size={17} color="#ffffff" />
+                  )}
+                  <Text style={styles.accountPrimaryButtonText}>
+                    {busy ? "处理中" : isSignIn ? "登录" : "注册"}
+                  </Text>
                 </Pressable>
               </View>
             </View>
@@ -338,7 +410,14 @@ type AccountActionProps = {
   onPress: () => void;
 };
 
-function AccountAction({ icon, label, detail, disabled, danger = false, onPress }: AccountActionProps) {
+function AccountAction({
+  icon,
+  label,
+  detail,
+  disabled,
+  danger = false,
+  onPress,
+}: AccountActionProps) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -348,7 +427,9 @@ function AccountAction({ icon, label, detail, disabled, danger = false, onPress 
     >
       <View style={styles.accountActionIcon}>{icon}</View>
       <View style={styles.accountActionCopy}>
-        <Text style={[styles.accountActionLabel, danger ? styles.accountActionLabelDanger : null]}>{label}</Text>
+        <Text style={[styles.accountActionLabel, danger ? styles.accountActionLabelDanger : null]}>
+          {label}
+        </Text>
         <Text style={styles.accountActionDetail}>{detail}</Text>
       </View>
     </Pressable>
@@ -367,20 +448,40 @@ function BottomTabBar({ activeTab, onChange }: BottomTabBarProps) {
         <Pressable
           accessibilityRole="tab"
           accessibilityState={{ selected: activeTab === "home" }}
-          style={[styles.bottomTabButton, activeTab === "home" ? styles.bottomTabButtonActive : null]}
+          style={[
+            styles.bottomTabButton,
+            activeTab === "home" ? styles.bottomTabButtonActive : null,
+          ]}
           onPress={() => onChange("home")}
         >
           <ListMusic size={20} color={activeTab === "home" ? colors.primaryStrong : colors.muted} />
-          <Text style={[styles.bottomTabText, activeTab === "home" ? styles.bottomTabTextActive : null]}>词库</Text>
+          <Text
+            style={[styles.bottomTabText, activeTab === "home" ? styles.bottomTabTextActive : null]}
+          >
+            词库
+          </Text>
         </Pressable>
         <Pressable
           accessibilityRole="tab"
           accessibilityState={{ selected: activeTab === "account" }}
-          style={[styles.bottomTabButton, activeTab === "account" ? styles.bottomTabButtonActive : null]}
+          style={[
+            styles.bottomTabButton,
+            activeTab === "account" ? styles.bottomTabButtonActive : null,
+          ]}
           onPress={() => onChange("account")}
         >
-          <UserRound size={20} color={activeTab === "account" ? colors.primaryStrong : colors.muted} />
-          <Text style={[styles.bottomTabText, activeTab === "account" ? styles.bottomTabTextActive : null]}>账户</Text>
+          <UserRound
+            size={20}
+            color={activeTab === "account" ? colors.primaryStrong : colors.muted}
+          />
+          <Text
+            style={[
+              styles.bottomTabText,
+              activeTab === "account" ? styles.bottomTabTextActive : null,
+            ]}
+          >
+            账户
+          </Text>
         </Pressable>
       </View>
     </SafeAreaView>

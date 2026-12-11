@@ -1,7 +1,16 @@
 {
   "name": "@pronunciation-vault/mobile",
   "version": "0.1.0",
+  "private": true,
   "main": "index.ts",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "web": "expo start --web",
+    "typecheck": "tsc --noEmit",
+    "test": "jest --runInBand"
+  },
   "dependencies": {
     "@react-native-firebase/app": "^24.1.1",
     "@react-native-firebase/auth": "^24.1.1",
@@ -31,19 +40,10 @@
     "sql.js": "^1.14.1",
     "typescript": "~6.0.3"
   },
-  "scripts": {
-    "start": "expo start",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
-    "web": "expo start --web",
-    "typecheck": "tsc --noEmit",
-    "test": "jest --runInBand"
-  },
   "jest": {
     "preset": "jest-expo",
     "setupFilesAfterEnv": [
       "<rootDir>/src/test/setup.ts"
     ]
-  },
-  "private": true
+  }
 }

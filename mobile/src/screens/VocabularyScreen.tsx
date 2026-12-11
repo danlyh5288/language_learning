@@ -10,15 +10,30 @@ import {
   ScrollView,
   Text,
   TextInput,
-  View
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { type TagRecord, UNTAGGED_FILTER_ID, type WordInput } from "../../../shared/types";
 import { filterWords } from "../../../shared/vocabulary";
-import { AlertCircle, Check, ChevronLeft, ListMusic, Plus, Search, Tag, Trash2, X } from "../components/icons";
+import {
+  AlertCircle,
+  Check,
+  ChevronLeft,
+  ListMusic,
+  Plus,
+  Search,
+  Tag,
+  Trash2,
+  X,
+} from "../components/icons";
 import { errorMessage, formatDuration } from "../format";
 import { colors, styles } from "../theme";
-import type { MobileWordRecord, PendingRecording, RecordingFileStore, VocabularyRepositoryApi } from "../data/types";
+import type {
+  MobileWordRecord,
+  PendingRecording,
+  RecordingFileStore,
+  VocabularyRepositoryApi,
+} from "../data/types";
 import { AudioRecorderPanel } from "./AudioRecorderPanel";
 
 const appLogo = require("../../../assets/app-logo-1024.png");
@@ -26,12 +41,10 @@ const appLogo = require("../../../assets/app-logo-1024.png");
 const emptyDraft: WordInput = {
   text: "",
   tagId: null,
-  toneNote: ""
+  toneNote: "",
 };
 
-type Mode =
-  | { name: "list" }
-  | { name: "detail"; isCreating: boolean };
+type Mode = { name: "list" } | { name: "detail"; isCreating: boolean };
 
 type VocabularyScreenProps = {
   repository: VocabularyRepositoryApi;
@@ -103,7 +116,10 @@ export function VocabularyScreen({ repository, recordingFiles }: VocabularyScree
     setSelectedWord(freshWord);
   }, [allWords, selectedWord]);
 
-  const words = useMemo(() => filterWords(allWords, { query, tagId: activeTagId }), [activeTagId, allWords, query]);
+  const words = useMemo(
+    () => filterWords(allWords, { query, tagId: activeTagId }),
+    [activeTagId, allWords, query],
+  );
   const untaggedCount = useMemo(() => allWords.filter((word) => !word.tagId).length, [allWords]);
   const duplicateWord = useMemo(() => {
     if (isSaving) {
@@ -115,7 +131,9 @@ export function VocabularyScreen({ repository, recordingFiles }: VocabularyScree
       return null;
     }
 
-    return allWords.find((word) => word.text === normalized && word.id !== selectedWord?.id) ?? null;
+    return (
+      allWords.find((word) => word.text === normalized && word.id !== selectedWord?.id) ?? null
+    );
   }, [allWords, draft.text, isSaving, selectedWord?.id]);
   const canSave = draft.text.trim().length > 0 && !isSaving;
 
@@ -142,7 +160,7 @@ export function VocabularyScreen({ repository, recordingFiles }: VocabularyScree
     setDraft({
       text: word.text,
       tagId: word.tagId,
-      toneNote: word.toneNote
+      toneNote: word.toneNote,
     });
     setMode({ name: "detail", isCreating: false });
     setMessage(null);
@@ -191,17 +209,21 @@ export function VocabularyScreen({ repository, recordingFiles }: VocabularyScree
 
     let copiedRecordingUri: string | null = null;
     try {
-      let savedWord = mode.name === "detail" && !mode.isCreating && selectedWord
-        ? await repository.updateWord(selectedWord.id, draft)
-        : await repository.createWord(draft);
+      let savedWord =
+        mode.name === "detail" && !mode.isCreating && selectedWord
+          ? await repository.updateWord(selectedWord.id, draft)
+          : await repository.createWord(draft);
 
       if (pendingRecording) {
-        copiedRecordingUri = await recordingFiles.copyRecordingToLibrary(pendingRecording.uri, savedWord.id);
+        copiedRecordingUri = await recordingFiles.copyRecordingToLibrary(
+          pendingRecording.uri,
+          savedWord.id,
+        );
         const replacement = await repository.saveRecordingForWord({
           wordId: savedWord.id,
           uri: copiedRecordingUri,
           mimeType: pendingRecording.mimeType,
-          durationMs: pendingRecording.durationMs
+          durationMs: pendingRecording.durationMs,
         });
         await recordingFiles.deleteRecording(replacement.oldRecordingUri);
         await recordingFiles.deleteRecording(pendingRecording.uri);
@@ -214,7 +236,7 @@ export function VocabularyScreen({ repository, recordingFiles }: VocabularyScree
       setDraft({
         text: savedWord.text,
         tagId: savedWord.tagId,
-        toneNote: savedWord.toneNote
+        toneNote: savedWord.toneNote,
       });
       setMode({ name: "detail", isCreating: false });
       setMessage("已保存");
@@ -239,8 +261,8 @@ export function VocabularyScreen({ repository, recordingFiles }: VocabularyScree
       {
         text: "删除",
         style: "destructive",
-        onPress: () => void deleteSelectedWord()
-      }
+        onPress: () => void deleteSelectedWord(),
+      },
     ]);
   }
 
@@ -269,14 +291,20 @@ export function VocabularyScreen({ repository, recordingFiles }: VocabularyScree
       >
         <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
           <DetailHeader
-            title={mode.isCreating ? "新词条" : selectedWord?.text ?? "词条详情"}
+            title={mode.isCreating ? "新词条" : (selectedWord?.text ?? "词条详情")}
             canDelete={Boolean(selectedWord)}
             onBack={closeDetail}
             onDelete={confirmDeleteSelectedWord}
           />
-          <ScrollView style={styles.detailScroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            style={styles.detailScroll}
+            contentContainerStyle={styles.content}
+            keyboardShouldPersistTaps="handled"
+          >
             <View style={styles.detailCard}>
-              <Text style={styles.detailTitle}>{mode.isCreating ? "新词条" : selectedWord?.text ?? "词条详情"}</Text>
+              <Text style={styles.detailTitle}>
+                {mode.isCreating ? "新词条" : (selectedWord?.text ?? "词条详情")}
+              </Text>
 
               <View style={[styles.field, { marginTop: 18 }]}>
                 <Text style={styles.label}>词条</Text>
@@ -334,7 +362,12 @@ export function VocabularyScreen({ repository, recordingFiles }: VocabularyScree
                     onChangeText={setNewTagName}
                     onSubmitEditing={() => void createTag()}
                   />
-                  <Pressable accessibilityRole="button" accessibilityLabel="新建标签" style={styles.iconButton} onPress={() => void createTag()}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="新建标签"
+                    style={styles.iconButton}
+                    onPress={() => void createTag()}
+                  >
                     <Plus size={18} color={colors.muted} />
                   </Pressable>
                 </View>
@@ -396,7 +429,12 @@ export function VocabularyScreen({ repository, recordingFiles }: VocabularyScree
             <Text style={styles.appSubtitle}>本地移动模式</Text>
           </View>
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="添加词条" style={styles.primaryButton} onPress={startNewWord}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="添加词条"
+          style={styles.primaryButton}
+          onPress={startNewWord}
+        >
           <Plus size={18} color="#ffffff" />
           <Text style={styles.primaryButtonText}>添加</Text>
         </Pressable>
@@ -413,7 +451,11 @@ export function VocabularyScreen({ repository, recordingFiles }: VocabularyScree
           onChangeText={setQuery}
         />
         {query ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="清空搜索" onPress={() => setQuery("")}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="清空搜索"
+            onPress={() => setQuery("")}
+          >
             <X size={17} color={colors.faint} />
           </Pressable>
         ) : null}
@@ -427,14 +469,24 @@ export function VocabularyScreen({ repository, recordingFiles }: VocabularyScree
       >
         <FilterChip
           active={activeTagId === null}
-          icon={<ListMusic size={15} color={activeTagId === null ? colors.primaryStrong : colors.muted} />}
+          icon={
+            <ListMusic
+              size={15}
+              color={activeTagId === null ? colors.primaryStrong : colors.muted}
+            />
+          }
           label="全部"
           count={allWords.length}
           onPress={() => setActiveTagId(null)}
         />
         <FilterChip
           active={activeTagId === UNTAGGED_FILTER_ID}
-          icon={<Tag size={15} color={activeTagId === UNTAGGED_FILTER_ID ? colors.primaryStrong : colors.muted} />}
+          icon={
+            <Tag
+              size={15}
+              color={activeTagId === UNTAGGED_FILTER_ID ? colors.primaryStrong : colors.muted}
+            />
+          }
           label="未分类"
           count={untaggedCount}
           onPress={() => setActiveTagId(UNTAGGED_FILTER_ID)}
@@ -467,8 +519,14 @@ export function VocabularyScreen({ repository, recordingFiles }: VocabularyScree
         ListEmptyComponent={
           <View style={styles.centeredState}>
             <Text style={styles.emptyTitle}>暂无匹配词条</Text>
-            <Text style={[styles.mutedText, { marginTop: 6 }]}>添加课堂词汇、标签和自己的发音录音。</Text>
-            <Pressable accessibilityRole="button" style={[styles.secondaryButton, { marginTop: 16 }]} onPress={startNewWord}>
+            <Text style={[styles.mutedText, { marginTop: 6 }]}>
+              添加课堂词汇、标签和自己的发音录音。
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              style={[styles.secondaryButton, { marginTop: 16 }]}
+              onPress={startNewWord}
+            >
               <Plus size={16} color={colors.primaryStrong} />
               <Text style={styles.secondaryButtonText}>添加第一个词</Text>
             </Pressable>
@@ -490,12 +548,19 @@ function DetailHeader({ title, canDelete, onBack, onDelete }: DetailHeaderProps)
   return (
     <View style={styles.header}>
       <View style={styles.brandCluster}>
-        <Pressable accessibilityRole="button" accessibilityLabel="返回词条列表" style={styles.iconButton} onPress={onBack}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="返回词条列表"
+          style={styles.iconButton}
+          onPress={onBack}
+        >
           <ChevronLeft size={22} color={colors.muted} />
         </Pressable>
         <View style={{ flexShrink: 1 }}>
           <Text style={styles.appSubtitle}>词条详情</Text>
-          <Text style={[styles.appTitle, { fontSize: 20 }]} numberOfLines={1}>{title}</Text>
+          <Text style={[styles.appTitle, { fontSize: 20 }]} numberOfLines={1}>
+            {title}
+          </Text>
         </View>
       </View>
       {canDelete ? (
@@ -529,8 +594,14 @@ function FilterChip({ active, label, count, icon, color, onPress }: FilterChipPr
       style={[styles.chip, active ? styles.chipActive : null]}
       onPress={onPress}
     >
-      {icon ?? <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: color ?? colors.muted }} />}
-      <Text style={[styles.chipText, active ? styles.chipTextActive : null]} numberOfLines={1}>{label}</Text>
+      {icon ?? (
+        <View
+          style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: color ?? colors.muted }}
+        />
+      )}
+      <Text style={[styles.chipText, active ? styles.chipTextActive : null]} numberOfLines={1}>
+        {label}
+      </Text>
       <Text style={styles.countPill}>{count}</Text>
     </Pressable>
   );
@@ -545,9 +616,16 @@ type TagChoiceProps = {
 
 function TagChoice({ active, label, color, onPress }: TagChoiceProps) {
   return (
-    <Pressable style={[styles.chip, styles.tagChoiceChip, active ? styles.chipActive : null]} onPress={onPress}>
-      <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: color ?? colors.faint }} />
-      <Text style={[styles.chipText, active ? styles.chipTextActive : null]} numberOfLines={1}>{label}</Text>
+    <Pressable
+      style={[styles.chip, styles.tagChoiceChip, active ? styles.chipActive : null]}
+      onPress={onPress}
+    >
+      <View
+        style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: color ?? colors.faint }}
+      />
+      <Text style={[styles.chipText, active ? styles.chipTextActive : null]} numberOfLines={1}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -559,16 +637,35 @@ type WordRowProps = {
 
 function WordRow({ word, onPress }: WordRowProps) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`打开词条 ${word.text}`} style={styles.wordRow} onPress={onPress}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`打开词条 ${word.text}`}
+      style={styles.wordRow}
+      onPress={onPress}
+    >
       <View style={[styles.playButton, !word.hasRecording ? styles.playButtonDisabled : null]}>
-        <Text style={{ color: word.hasRecording ? colors.primary : colors.faint, fontSize: 16, fontWeight: "800" }}>▶</Text>
+        <Text
+          style={{
+            color: word.hasRecording ? colors.primary : colors.faint,
+            fontSize: 16,
+            fontWeight: "800",
+          }}
+        >
+          ▶
+        </Text>
       </View>
       <View style={styles.wordMain}>
         <View style={styles.wordTitleRow}>
-          <Text style={styles.wordTitle} numberOfLines={1}>{word.text}</Text>
-          <Text style={styles.duration}>{word.hasRecording ? formatDuration(word.audioDurationMs) : "未录音"}</Text>
+          <Text style={styles.wordTitle} numberOfLines={1}>
+            {word.text}
+          </Text>
+          <Text style={styles.duration}>
+            {word.hasRecording ? formatDuration(word.audioDurationMs) : "未录音"}
+          </Text>
         </View>
-        <Text style={styles.notePreview} numberOfLines={1}>{word.toneNote || "无备注"}</Text>
+        <Text style={styles.notePreview} numberOfLines={1}>
+          {word.toneNote || "无备注"}
+        </Text>
       </View>
       <Text style={[styles.miniTag, { color: word.tagColor ?? colors.muted }]} numberOfLines={1}>
         {word.tagName ?? "未分类"}

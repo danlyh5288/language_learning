@@ -6,8 +6,8 @@ const server = await createServer({
   server: {
     host: "127.0.0.1",
     port: 5173,
-    strictPort: true
-  }
+    strictPort: true,
+  },
 });
 
 await server.listen();
@@ -18,8 +18,8 @@ const electron = spawn(electronPath, ["."], {
   stdio: "inherit",
   env: {
     ...process.env,
-    VITE_DEV_SERVER_URL: devUrl
-  }
+    VITE_DEV_SERVER_URL: devUrl,
+  },
 });
 
 electron.on("exit", async (code, signal) => {

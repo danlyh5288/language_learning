@@ -10,14 +10,16 @@ import type {
   RepositoryChangeListener,
   RecordingReplacementResult,
   SavedRecordingInput,
-  VocabularyRepositoryApi
+  VocabularyRepositoryApi,
 } from "../data/types";
 import { VocabularyScreen } from "./VocabularyScreen";
 
 function createFileStore(): RecordingFileStore {
   return {
-    copyRecordingToLibrary: jest.fn(async (_sourceUri: string, wordId: string) => `file://library/${wordId}.m4a`),
-    deleteRecording: jest.fn(async () => undefined)
+    copyRecordingToLibrary: jest.fn(
+      async (_sourceUri: string, wordId: string) => `file://library/${wordId}.m4a`,
+    ),
+    deleteRecording: jest.fn(async () => undefined),
   };
 }
 
@@ -37,7 +39,7 @@ class FakeRepository implements VocabularyRepositoryApi {
     this.loadCount += 1;
     return {
       words: this.withFreshTags().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
-      tags: await this.listTags()
+      tags: await this.listTags(),
     };
   }
 
@@ -48,7 +50,7 @@ class FakeRepository implements VocabularyRepositoryApi {
   async listTags(): Promise<TagRecord[]> {
     return this.tags.map((tag) => ({
       ...tag,
-      wordCount: this.words.filter((word) => word.tagId === tag.id).length
+      wordCount: this.words.filter((word) => word.tagId === tag.id).length,
     }));
   }
 
@@ -62,7 +64,7 @@ class FakeRepository implements VocabularyRepositoryApi {
       id: `tag-${this.nextId++}`,
       name: name.trim(),
       color: "#059669",
-      wordCount: 0
+      wordCount: 0,
     };
     this.tags.push(tag);
     return tag;
@@ -82,7 +84,7 @@ class FakeRepository implements VocabularyRepositoryApi {
       recordingUri: null,
       audioMimeType: null,
       createdAt: now,
-      updatedAt: now
+      updatedAt: now,
     });
     this.words.unshift(word);
     return word;
@@ -140,12 +142,14 @@ class FakeRepository implements VocabularyRepositoryApi {
     return {
       ...word,
       tagName: tag?.name ?? null,
-      tagColor: tag?.color ?? null
+      tagColor: tag?.color ?? null,
     };
   }
 }
 
-function seedWord(partial: Partial<MobileWordRecord> & Pick<MobileWordRecord, "id" | "text">): MobileWordRecord {
+function seedWord(
+  partial: Partial<MobileWordRecord> & Pick<MobileWordRecord, "id" | "text">,
+): MobileWordRecord {
   const now = new Date().toISOString();
   return {
     tagId: null,
@@ -158,7 +162,7 @@ function seedWord(partial: Partial<MobileWordRecord> & Pick<MobileWordRecord, "i
     audioMimeType: null,
     createdAt: now,
     updatedAt: now,
-    ...partial
+    ...partial,
   };
 }
 
@@ -169,11 +173,13 @@ describe("VocabularyScreen", () => {
       tags,
       words: [
         seedWord({ id: "word-1", text: "侬好", toneNote: "开口轻一点" }),
-        seedWord({ id: "word-2", text: "辰光", tagId: "tag-lesson", toneNote: "第一个字不要拖长" })
-      ]
+        seedWord({ id: "word-2", text: "辰光", tagId: "tag-lesson", toneNote: "第一个字不要拖长" }),
+      ],
     });
 
-    const view = await render(<VocabularyScreen repository={repository} recordingFiles={createFileStore()} />);
+    const view = await render(
+      <VocabularyScreen repository={repository} recordingFiles={createFileStore()} />,
+    );
 
     expect(await view.findByText("侬好")).toBeTruthy();
     expect(view.getByText("辰光")).toBeTruthy();
@@ -189,7 +195,9 @@ describe("VocabularyScreen", () => {
 
   it("reloads words when the repository emits a change", async () => {
     const repository = new FakeRepository();
-    const view = await render(<VocabularyScreen repository={repository} recordingFiles={createFileStore()} />);
+    const view = await render(
+      <VocabularyScreen repository={repository} recordingFiles={createFileStore()} />,
+    );
 
     expect(await view.findByText("暂无匹配词条")).toBeTruthy();
 
@@ -203,8 +211,12 @@ describe("VocabularyScreen", () => {
 
   it("does not show the just-created word as a duplicate while a save is still pending", async () => {
     const repository = new FakeRepository();
-    jest.spyOn(repository, "createWord").mockImplementation(async () => new Promise<MobileWordRecord>(() => undefined));
-    const view = await render(<VocabularyScreen repository={repository} recordingFiles={createFileStore()} />);
+    jest
+      .spyOn(repository, "createWord")
+      .mockImplementation(async () => new Promise<MobileWordRecord>(() => undefined));
+    const view = await render(
+      <VocabularyScreen repository={repository} recordingFiles={createFileStore()} />,
+    );
 
     await fireEvent.press(view.getByLabelText("添加词条"));
     await view.findByLabelText("词条");
@@ -222,7 +234,9 @@ describe("VocabularyScreen", () => {
   it("creates a word with a new tag and filters with #tag search", async () => {
     const repository = new FakeRepository();
 
-    const view = await render(<VocabularyScreen repository={repository} recordingFiles={createFileStore()} />);
+    const view = await render(
+      <VocabularyScreen repository={repository} recordingFiles={createFileStore()} />,
+    );
 
     await fireEvent.press(view.getByLabelText("添加词条"));
     await view.findByLabelText("词条");
@@ -251,12 +265,14 @@ describe("VocabularyScreen", () => {
           text: "弄堂",
           hasRecording: true,
           recordingUri: "file://recordings/word-recorded.m4a",
-          audioDurationMs: 2400
-        })
-      ]
+          audioDurationMs: 2400,
+        }),
+      ],
     });
 
-    const view = await render(<VocabularyScreen repository={repository} recordingFiles={createFileStore()} />);
+    const view = await render(
+      <VocabularyScreen repository={repository} recordingFiles={createFileStore()} />,
+    );
 
     await fireEvent.press(await view.findByLabelText("打开词条 弄堂"));
 
@@ -273,16 +289,18 @@ describe("VocabularyScreen", () => {
           text: "再会",
           hasRecording: true,
           recordingUri: "file://recordings/delete.m4a",
-          audioDurationMs: 1200
-        })
-      ]
+          audioDurationMs: 1200,
+        }),
+      ],
     });
     const fileStore = createFileStore();
     const alertSpy = jest.spyOn(Alert, "alert").mockImplementation((_title, _message, buttons) => {
       buttons?.find((button) => button.style === "destructive")?.onPress?.();
     });
 
-    const view = await render(<VocabularyScreen repository={repository} recordingFiles={fileStore} />);
+    const view = await render(
+      <VocabularyScreen repository={repository} recordingFiles={fileStore} />,
+    );
 
     await fireEvent.press(await view.findByLabelText("打开词条 再会"));
     await view.findByLabelText("删除词条");

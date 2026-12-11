@@ -27,13 +27,16 @@ describe("VocabularyRepository", () => {
         "audio/m4a",
         1800,
         "2026-06-18T10:00:00.000Z",
-        "2026-06-18T10:00:00.000Z"
-      ]
+        "2026-06-18T10:00:00.000Z",
+      ],
     );
 
-    await expect(db.getFirstAsync("SELECT id, word_id AS wordId FROM cloud_recording_uploads WHERE user_id = ?", [
-      "user-1"
-    ])).resolves.toEqual(expect.objectContaining({ id: "upload-1", wordId: "word-1" }));
+    await expect(
+      db.getFirstAsync(
+        "SELECT id, word_id AS wordId FROM cloud_recording_uploads WHERE user_id = ?",
+        ["user-1"],
+      ),
+    ).resolves.toEqual(expect.objectContaining({ id: "upload-1", wordId: "word-1" }));
   });
 
   it("creates words, tags, and fresh tag counts", async () => {
@@ -46,14 +49,14 @@ describe("VocabularyRepository", () => {
     const word = await repository.createWord({
       text: " 侬好 ",
       tagId: daily.id,
-      toneNote: " 第二字收短 "
+      toneNote: " 第二字收短 ",
     });
 
     expect(word.text).toBe("侬好");
     expect(word.tagName).toBe("日常");
     expect(word.toneNote).toBe("第二字收短");
     await expect(repository.listTags()).resolves.toEqual([
-      expect.objectContaining({ id: daily.id, name: "日常", wordCount: 1 })
+      expect.objectContaining({ id: daily.id, name: "日常", wordCount: 1 }),
     ]);
   });
 
@@ -67,16 +70,16 @@ describe("VocabularyRepository", () => {
     await repository.createWord({ text: "弄堂", tagId: null, toneNote: "后字更轻" });
 
     await expect(repository.listWords({ query: "辰光" })).resolves.toEqual([
-      expect.objectContaining({ text: "辰光" })
+      expect.objectContaining({ text: "辰光" }),
     ]);
     await expect(repository.listWords({ query: "拖长" })).resolves.toEqual([
-      expect.objectContaining({ text: "辰光" })
+      expect.objectContaining({ text: "辰光" }),
     ]);
     await expect(repository.listWords({ query: "#日常" })).resolves.toEqual([
-      expect.objectContaining({ text: "侬好" })
+      expect.objectContaining({ text: "侬好" }),
     ]);
     await expect(repository.listWords({ tagId: UNTAGGED_FILTER_ID })).resolves.toEqual([
-      expect.objectContaining({ text: "弄堂" })
+      expect.objectContaining({ text: "弄堂" }),
     ]);
   });
 
@@ -88,7 +91,7 @@ describe("VocabularyRepository", () => {
     const updated = await repository.updateWord(word.id, {
       text: "谢谢侬",
       tagId: tag.id,
-      toneNote: "尾音不要上扬"
+      toneNote: "尾音不要上扬",
     });
     expect(updated.text).toBe("谢谢侬");
     expect(updated.tagName).toBe("练习");
@@ -97,7 +100,7 @@ describe("VocabularyRepository", () => {
       wordId: word.id,
       uri: "file://recordings/one.m4a",
       mimeType: "audio/m4a",
-      durationMs: 2100
+      durationMs: 2100,
     });
     expect(firstRecording.oldRecordingUri).toBeNull();
     expect(firstRecording.word.hasRecording).toBe(true);
@@ -107,7 +110,7 @@ describe("VocabularyRepository", () => {
       wordId: word.id,
       uri: "file://recordings/two.m4a",
       mimeType: "audio/m4a",
-      durationMs: 1800
+      durationMs: 1800,
     });
     expect(replacement.oldRecordingUri).toBe("file://recordings/one.m4a");
     expect(replacement.word.recordingUri).toBe("file://recordings/two.m4a");
