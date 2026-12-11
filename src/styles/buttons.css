@@ -1,0 +1,61 @@
+.primary-button,
+.secondary-button,
+.record-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 42px;
+  padding: 0 14px;
+  border-radius: var(--radius);
+  font-weight: 700;
+  cursor: pointer;
+}
+.primary-button {
+  color: #ffffff;
+  background: var(--primary);
+}
+.primary-button:hover {
+  background: var(--primary-strong);
+}
+.primary-button:disabled {
+  color: #dce6e2;
+  background: #96b0a8;
+  cursor: not-allowed;
+}
+.secondary-button,
+.record-button {
+  color: var(--primary-strong);
+  background: var(--primary-soft);
+}
+.record-button.is-recording {
+  color: #ffffff;
+  background: var(--danger);
+}
+.record-button:disabled {
+  cursor: wait;
+  opacity: 0.74;
+}
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--muted);
+  background: #f3f7f5;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.icon-button:hover {
+  color: var(--text);
+  background: #e8f0ed;
+}
+.icon-button.compact {
+  width: 28px;
+  height: 28px;
+}
+.icon-button.danger {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
