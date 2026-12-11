@@ -1,0 +1,29 @@
+.app-shell {
+  display: grid;
+  grid-template-columns: 236px minmax(420px, 1fr) minmax(360px, 430px);
+  gap: 16px;
+  height: 100%;
+  padding: 16px;
+  overflow: hidden;
+}
+.sidebar,
+.word-column,
+.detail-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.sidebar {
+  padding: 18px 14px;
+}
+.word-column {
+  overflow: hidden;
+}
+.detail-panel {
+  overflow: auto;
+  padding: 20px;
+}
