@@ -1,47 +1,20 @@
 import { ListMusic, Tag } from "lucide-react";
 import appLogo from "../../assets/app-logo.svg";
-import { type CloudSyncStatus, type TagRecord, UNTAGGED_FILTER_ID } from "../../shared/types";
+import { UNTAGGED_FILTER_ID } from "../../shared/types";
 import { isElectronRuntime } from "../api";
-import type { AuthMode, CloudAction } from "../hooks/useCloudSync";
-import type { I18nMessages, Locale } from "../i18n";
+import { selectTotalWordCount, selectUntaggedCount, useAppStore } from "../store";
 import { AccountMenu } from "./AccountMenu";
 import { FilterButton } from "./FilterButton";
 
-type SidebarProps = {
-  i18n: I18nMessages;
-  locale: Locale;
-  totalWordCount: number;
-  untaggedCount: number;
-  tags: TagRecord[];
-  activeTagId: string | null;
-  cloudStatus: CloudSyncStatus | null;
-  isCloudBusy: boolean;
-  cloudMessage: string | null;
-  cloudError: string | null;
-  onSelectTag: (tagId: string | null) => void;
-  onLocaleChange: (locale: Locale) => void;
-  onOpenAuth: (mode: AuthMode) => void;
-  onOpenMonitor: () => void;
-  onCloudAction: (action: CloudAction) => void;
-};
+export function Sidebar() {
+  const i18n = useAppStore((s) => s.i18n);
+  const totalWordCount = useAppStore(selectTotalWordCount);
+  const untaggedCount = useAppStore(selectUntaggedCount);
+  const tags = useAppStore((s) => s.tags);
+  const activeTagId = useAppStore((s) => s.activeTagId);
+  const isCloudEnabled = useAppStore((s) => s.cloudStatus?.isEnabled ?? false);
+  const setActiveTagId = useAppStore((s) => s.setActiveTagId);
 
-export function Sidebar({
-  i18n,
-  locale,
-  totalWordCount,
-  untaggedCount,
-  tags,
-  activeTagId,
-  cloudStatus,
-  isCloudBusy,
-  cloudMessage,
-  cloudError,
-  onSelectTag,
-  onLocaleChange,
-  onOpenAuth,
-  onOpenMonitor,
-  onCloudAction,
-}: SidebarProps) {
   return (
     <aside className="sidebar" aria-label={i18n.sidebar.tags}>
       <div className="brand">
@@ -51,7 +24,7 @@ export function Sidebar({
         <div>
           <h1>{i18n.app.name}</h1>
           <p>
-            {cloudStatus?.isEnabled
+            {isCloudEnabled
               ? i18n.app.cloudMode
               : isElectronRuntime
                 ? i18n.app.localMode
@@ -66,14 +39,14 @@ export function Sidebar({
           icon={<ListMusic size={16} />}
           label={i18n.sidebar.all}
           count={totalWordCount}
-          onClick={() => onSelectTag(null)}
+          onClick={() => setActiveTagId(null)}
         />
         <FilterButton
           active={activeTagId === UNTAGGED_FILTER_ID}
           icon={<Tag size={16} />}
           label={i18n.sidebar.untagged}
           count={untaggedCount}
-          onClick={() => onSelectTag(UNTAGGED_FILTER_ID)}
+          onClick={() => setActiveTagId(UNTAGGED_FILTER_ID)}
         />
       </nav>
 
@@ -90,24 +63,13 @@ export function Sidebar({
               icon={<span className="tag-dot" style={{ backgroundColor: tag.color }} />}
               label={tag.name}
               count={tag.wordCount}
-              onClick={() => onSelectTag(tag.id)}
+              onClick={() => setActiveTagId(tag.id)}
             />
           ))
         )}
       </div>
 
-      <AccountMenu
-        i18n={i18n}
-        locale={locale}
-        status={cloudStatus}
-        busy={isCloudBusy}
-        message={cloudMessage}
-        error={cloudError}
-        onLocaleChange={onLocaleChange}
-        onOpenAuth={onOpenAuth}
-        onOpenMonitor={onOpenMonitor}
-        onAction={onCloudAction}
-      />
+      <AccountMenu />
     </aside>
   );
 }

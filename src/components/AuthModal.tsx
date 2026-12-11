@@ -1,30 +1,23 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { LogIn, Plus } from "lucide-react";
 import { useState } from "react";
-import type { AuthMode } from "../hooks/useCloudSync";
-import type { I18nMessages } from "../i18n";
+import { type AuthMode, useAppStore } from "../store";
 import { CloudFeedback } from "./CloudFeedback";
 import { ModalShell } from "./ModalShell";
 
-type AuthModalProps = {
-  i18n: I18nMessages;
-  mode: AuthMode;
-  busy: boolean;
-  error: string | null;
-  onModeChange: (mode: AuthMode) => void;
-  onClose: () => void;
-  onSubmit: (email: string, password: string) => void;
-};
+export function AuthModal() {
+  const mode = useAppStore((s) => s.authMode);
+  return mode ? <AuthModalContent mode={mode} /> : null;
+}
 
-export function AuthModal({
-  i18n,
-  mode,
-  busy,
-  error,
-  onModeChange,
-  onClose,
-  onSubmit,
-}: AuthModalProps) {
+function AuthModalContent({ mode }: { mode: AuthMode }) {
+  const i18n = useAppStore((s) => s.i18n);
+  const busy = useAppStore((s) => s.isCloudBusy);
+  const error = useAppStore((s) => s.cloudError);
+  const openAuthModal = useAppStore((s) => s.openAuthModal);
+  const closeAuthModal = useAppStore((s) => s.closeAuthModal);
+  const submitAuth = useAppStore((s) => s.submitAuth);
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const isSignIn = mode === "signIn";
@@ -38,13 +31,13 @@ export function AuthModal({
       title={title}
       closeLabel={i18n.auth.close}
       busy={busy}
-      onClose={onClose}
+      onClose={closeAuthModal}
     >
       <form
         className="auth-modal-form"
         onSubmit={(event) => {
           event.preventDefault();
-          if (canSubmit) onSubmit(email, password);
+          if (canSubmit) void submitAuth(email, password);
         }}
       >
         <label className="field compact-field">
@@ -80,7 +73,7 @@ export function AuthModal({
             className="secondary-button"
             type="button"
             disabled={busy}
-            onClick={() => onModeChange(isSignIn ? "signUp" : "signIn")}
+            onClick={() => openAuthModal(isSignIn ? "signUp" : "signIn")}
           >
             {isSignIn ? i18n.auth.switchToSignUp : i18n.auth.switchToSignIn}
           </button>

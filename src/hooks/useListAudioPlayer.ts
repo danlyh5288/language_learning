@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { WordRecord } from "../../shared/types";
 import { api } from "../api";
-import type { I18nMessages } from "../i18n";
+import { useAppStoreApi } from "../store";
 import { formatAppError } from "../utils/errors";
 
-export function useListAudioPlayer(i18n: I18nMessages, onError: (error: string | null) => void) {
+export function useListAudioPlayer() {
+  const store = useAppStoreApi();
   const [playingWordId, setPlayingWordId] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -30,10 +31,11 @@ export function useListAudioPlayer(i18n: I18nMessages, onError: (error: string |
         await audio.play();
       } catch (caught) {
         setPlayingWordId(null);
-        onError(formatAppError(caught, i18n));
+        const { i18n, setLibraryError } = store.getState();
+        setLibraryError(formatAppError(caught, i18n));
       }
     },
-    [i18n, onError],
+    [store],
   );
 
   return { playingWordId, playWordRecording };

@@ -1,43 +1,28 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { WordInput, WordRecord } from "../../shared/types";
 import { api } from "../api";
-import type { I18nMessages } from "../i18n";
+import { useAppStore, useAppStoreApi } from "../store";
 import { formatAppError } from "../utils/errors";
 
 export type PendingRecording = { blob: Blob; durationMs: number; url: string };
 
 const emptyDraft: WordInput = { text: "", tagId: null, toneNote: "" };
 
-export function useWordEditor({
-  allWords,
-  i18n,
-  reloadLibrary,
-  onError,
-}: {
-  allWords: WordRecord[];
-  i18n: I18nMessages;
-  reloadLibrary: () => Promise<void>;
-  onError: (error: string | null) => void;
-}) {
-  const [selectedWord, setSelectedWord] = useState<WordRecord | null>(null);
-  const [isCreating, setIsCreating] = useState(false);
-  const [draft, setDraft] = useState<WordInput>(emptyDraft);
+function draftFromWord(word: WordRecord | null): WordInput {
+  return word ? { text: word.text, tagId: word.tagId, toneNote: word.toneNote } : emptyDraft;
+}
+
+export function useWordDraft(selectedWord: WordRecord | null, isCreating: boolean) {
+  const store = useAppStoreApi();
+  const allWords = useAppStore((s) => s.allWords);
+
+  const [draft, setDraft] = useState<WordInput>(() => draftFromWord(selectedWord));
   const [newTagName, setNewTagName] = useState("");
   const [pendingRecording, setPendingRecording] = useState<PendingRecording | null>(null);
   const [playbackUrl, setPlaybackUrl] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!selectedWord) return;
-    const fresh = allWords.find((word) => word.id === selectedWord.id);
-    if (!fresh) {
-      setSelectedWord(null);
-      setDraft(emptyDraft);
-      return;
-    }
-    setSelectedWord(fresh);
-  }, [allWords, selectedWord]);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -46,17 +31,16 @@ export function useWordEditor({
       if (!selectedWord?.hasRecording) return setPlaybackUrl(null);
       const url = await api.recordings.getPlaybackUrl(selectedWord.id);
       if (!cancelled) setPlaybackUrl(url);
-    })().catch((caught) => onError(formatAppError(caught, i18n)));
+    })().catch((caught) => setError(formatAppError(caught, store.getState().i18n)));
     return () => {
       cancelled = true;
     };
   }, [
-    i18n,
-    onError,
     pendingRecording,
     selectedWord?.hasRecording,
     selectedWord?.id,
     selectedWord?.updatedAt,
+    store,
   ]);
 
   useEffect(
@@ -82,36 +66,18 @@ export function useWordEditor({
     });
   }, []);
 
-  const resetSelection = useCallback(() => {
-    setSelectedWord(null);
-    setIsCreating(false);
-    setDraft(emptyDraft);
-  }, []);
-
   const updateDraft = useCallback((partial: Partial<WordInput>) => {
     setDraft((cur) => ({ ...cur, ...partial }));
     setMessage(null);
   }, []);
 
-  const openWord = useCallback(
-    (word: WordRecord | null, creating = false) => {
-      clearPendingRecording();
-      setIsCreating(creating);
-      setSelectedWord(word);
-      setDraft(word ? { text: word.text, tagId: word.tagId, toneNote: word.toneNote } : emptyDraft);
-      setMessage(null);
-      onError(null);
-    },
-    [clearPendingRecording, onError],
-  );
-
   const previewRecording = useCallback(
     (blob: Blob, durationMs: number) => {
       clearPendingRecording();
       setPendingRecording({ blob, durationMs, url: URL.createObjectURL(blob) });
-      setMessage(i18n.status.newRecordingPending);
+      setMessage(store.getState().i18n.status.newRecordingPending);
     },
-    [clearPendingRecording, i18n.status.newRecordingPending],
+    [clearPendingRecording, store],
   );
 
   const createTag = useCallback(async () => {
@@ -121,16 +87,16 @@ export function useWordEditor({
       const tag = await api.tags.create(normalized);
       setDraft((cur) => ({ ...cur, tagId: tag.id }));
       setNewTagName("");
-      await reloadLibrary();
+      await store.getState().reloadLibrary();
     } catch (caught) {
-      onError(formatAppError(caught, i18n));
+      setError(formatAppError(caught, store.getState().i18n));
     }
-  }, [i18n, newTagName, onError, reloadLibrary]);
+  }, [newTagName, store]);
 
   const saveDraft = useCallback(async () => {
     if (!canSave) return;
     setIsSaving(true);
-    onError(null);
+    setError(null);
     setMessage(null);
     try {
       let saved =
@@ -146,44 +112,27 @@ export function useWordEditor({
         });
         clearPendingRecording();
       }
-      setIsCreating(false);
-      setSelectedWord(saved);
-      setDraft({ text: saved.text, tagId: saved.tagId, toneNote: saved.toneNote });
-      setMessage(i18n.status.saved);
-      await reloadLibrary();
+      store.getState().selectSavedWord(saved);
+      setDraft(draftFromWord(saved));
+      setMessage(store.getState().i18n.status.saved);
+      await store.getState().reloadLibrary();
     } catch (caught) {
-      onError(formatAppError(caught, i18n));
+      setError(formatAppError(caught, store.getState().i18n));
     } finally {
       setIsSaving(false);
     }
-  }, [
-    canSave,
-    clearPendingRecording,
-    draft,
-    i18n,
-    isCreating,
-    onError,
-    pendingRecording,
-    reloadLibrary,
-    selectedWord,
-  ]);
+  }, [canSave, clearPendingRecording, draft, isCreating, pendingRecording, selectedWord, store]);
 
   const deleteSelectedWord = useCallback(async () => {
-    if (!selectedWord || !window.confirm(i18n.detail.deleteConfirm(selectedWord.text))) return;
-    try {
-      await api.words.delete(selectedWord.id);
-      clearPendingRecording();
-      resetSelection();
-      setMessage(i18n.status.deleted);
-      await reloadLibrary();
-    } catch (caught) {
-      onError(formatAppError(caught, i18n));
-    }
-  }, [clearPendingRecording, i18n, onError, reloadLibrary, resetSelection, selectedWord]);
+    if (!selectedWord) return;
+    const { i18n, deleteWord } = store.getState();
+    if (!window.confirm(i18n.detail.deleteConfirm(selectedWord.text))) return;
+    clearPendingRecording();
+    const ok = await deleteWord(selectedWord.id);
+    if (!ok) setError(store.getState().libraryError);
+  }, [clearPendingRecording, selectedWord, store]);
 
   return {
-    selectedWord,
-    isCreating,
     draft,
     newTagName,
     setNewTagName,
@@ -191,10 +140,9 @@ export function useWordEditor({
     playbackUrl,
     isSaving,
     message,
+    error,
     duplicateWord,
     canSave,
-    openWord,
-    resetSelection,
     updateDraft,
     clearPendingRecording,
     previewRecording,

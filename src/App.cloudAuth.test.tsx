@@ -546,4 +546,37 @@ describe("Cloud auth panel", () => {
     await waitFor(() => expect(mockApi.vocabularyLoad).toHaveBeenCalledTimes(2));
     expect(screen.queryByText("Duplicate word: 谢谢")).not.toBeInTheDocument();
   });
+
+  it("does not reload vocabulary or resubscribe when switching language", async () => {
+    const user = userEvent.setup();
+    Object.assign(mockApi.status, {
+      user: { uid: "user-1", email: "learner@example.com", emailVerified: true },
+      mode: "cloud",
+      isEntitled: true,
+      isEnabled: true,
+    } satisfies Partial<CloudSyncStatus>);
+
+    render(<App />);
+
+    await waitFor(() => expect(mockApi.subscribe).toHaveBeenCalledTimes(1));
+    expect(mockApi.vocabularyLoad).toHaveBeenCalledTimes(1);
+    expect(mockApi.getStatus).toHaveBeenCalledTimes(1);
+
+    const { menu } = await openAccountMenu(user, /learner/);
+    await user.click(within(menu).getByRole("menuitemradio", { name: "中文" }));
+
+    expect(await screen.findByRole("heading", { name: "发音词库" })).toBeInTheDocument();
+    expect(mockApi.vocabularyLoad).toHaveBeenCalledTimes(1);
+    expect(mockApi.getStatus).toHaveBeenCalledTimes(1);
+    expect(mockApi.subscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows library load errors in the list panel even when no word is selected", async () => {
+    mockApi.vocabularyLoad.mockRejectedValueOnce(new Error("Storage unavailable"));
+
+    render(<App />);
+
+    const list = await screen.findByRole("region", { name: "Word list" });
+    expect(await within(list).findByRole("alert")).toHaveTextContent("Storage unavailable");
+  });
 });
