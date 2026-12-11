@@ -8,11 +8,11 @@ const firebaseMocks = vi.hoisted(() => {
       email: "learner@example.com",
       emailVerified: false,
       metadata: {
-        lastSignInTime: new Date().toISOString()
+        lastSignInTime: new Date().toISOString(),
       },
       getIdToken: vi.fn(async () => "firebase-token"),
-      reload: vi.fn(async () => undefined)
-    }
+      reload: vi.fn(async () => undefined),
+    },
   };
 
   return {
@@ -25,12 +25,12 @@ const firebaseMocks = vi.hoisted(() => {
     setDoc: vi.fn(async () => undefined),
     signInWithEmailAndPassword: vi.fn(),
     signOut: vi.fn(async () => undefined),
-    uploadBytes: vi.fn(async () => undefined)
+    uploadBytes: vi.fn(async () => undefined),
   };
 });
 
 vi.mock("firebase/app", () => ({
-  initializeApp: vi.fn(() => ({}))
+  initializeApp: vi.fn(() => ({})),
 }));
 
 vi.mock("firebase/auth", () => ({
@@ -40,7 +40,7 @@ vi.mock("firebase/auth", () => ({
   sendEmailVerification: firebaseMocks.sendEmailVerification,
   setPersistence: vi.fn(async () => undefined),
   signInWithEmailAndPassword: firebaseMocks.signInWithEmailAndPassword,
-  signOut: firebaseMocks.signOut
+  signOut: firebaseMocks.signOut,
 }));
 
 vi.mock("firebase/firestore", () => ({
@@ -56,14 +56,14 @@ vi.mock("firebase/firestore", () => ({
   query: vi.fn((collectionRef, ...constraints) => ({ collectionRef, constraints })),
   setDoc: firebaseMocks.setDoc,
   updateDoc: vi.fn(),
-  where: vi.fn((field: string, op: string, value: unknown) => ({ field, op, value }))
+  where: vi.fn((field: string, op: string, value: unknown) => ({ field, op, value })),
 }));
 
 vi.mock("firebase/storage", () => ({
   getDownloadURL: vi.fn(),
   getStorage: vi.fn(() => ({})),
   ref: vi.fn((_storage, path: string) => ({ path })),
-  uploadBytes: firebaseMocks.uploadBytes
+  uploadBytes: firebaseMocks.uploadBytes,
 }));
 
 vi.mock("./firebaseConfig", () => ({
@@ -73,8 +73,8 @@ vi.mock("./firebaseConfig", () => ({
     projectId: "test-project",
     storageBucket: "test.appspot.com",
     messagingSenderId: "123",
-    appId: "test-app"
-  }))
+    appId: "test-app",
+  })),
 }));
 
 describe("Firebase cloud API", () => {
@@ -85,17 +85,19 @@ describe("Firebase cloud API", () => {
       email: "learner@example.com",
       emailVerified: false,
       metadata: {
-        lastSignInTime: new Date().toISOString()
+        lastSignInTime: new Date().toISOString(),
       },
       getIdToken: vi.fn(async () => "firebase-token"),
-      reload: vi.fn(async () => undefined)
+      reload: vi.fn(async () => undefined),
     };
     firebaseMocks.getDoc.mockClear();
     firebaseMocks.getDocs.mockClear();
     firebaseMocks.getDocs.mockResolvedValue({ docs: [] });
     firebaseMocks.getDoc.mockResolvedValue({ data: () => undefined });
     firebaseMocks.createUserWithEmailAndPassword.mockReset();
-    firebaseMocks.createUserWithEmailAndPassword.mockResolvedValue({ user: firebaseMocks.auth.currentUser });
+    firebaseMocks.createUserWithEmailAndPassword.mockResolvedValue({
+      user: firebaseMocks.auth.currentUser,
+    });
     firebaseMocks.onSnapshot.mockReset();
     firebaseMocks.onSnapshot.mockImplementation((_query, next) => {
       next();
@@ -104,10 +106,15 @@ describe("Firebase cloud API", () => {
     firebaseMocks.sendEmailVerification.mockClear();
     firebaseMocks.setDoc.mockClear();
     firebaseMocks.signInWithEmailAndPassword.mockReset();
-    firebaseMocks.signInWithEmailAndPassword.mockResolvedValue({ user: firebaseMocks.auth.currentUser });
+    firebaseMocks.signInWithEmailAndPassword.mockResolvedValue({
+      user: firebaseMocks.auth.currentUser,
+    });
     firebaseMocks.signOut.mockClear();
     firebaseMocks.uploadBytes.mockClear();
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ accepted: true }), { status: 200 })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ accepted: true }), { status: 200 })),
+    );
   });
 
   it("treats a signed-in unverified user as cloud-capable", async () => {
@@ -119,11 +126,11 @@ describe("Firebase cloud API", () => {
       user: {
         uid: "user-1",
         email: "learner@example.com",
-        emailVerified: false
+        emailVerified: false,
       },
       isEntitled: true,
       pendingRecordingUploads: 0,
-      lastSyncError: null
+      lastSyncError: null,
     });
     expect(firebaseMocks.getDoc).not.toHaveBeenCalled();
   });
@@ -147,61 +154,69 @@ describe("Firebase cloud API", () => {
       const path = target.collectionRef?.path ?? target.path;
       if (path === "users/user-1/tags") {
         return {
-          docs: [{
-            id: "tag-1",
-            data: () => ({
-              name: "日常",
-              color: "#059669",
-              createdAt: "2026-06-24T10:00:00.000Z",
-              updatedAt: "2026-06-24T10:00:00.000Z",
-              deletedAt: null
-            }),
-            metadata: { hasPendingWrites: false }
-          }]
+          docs: [
+            {
+              id: "tag-1",
+              data: () => ({
+                name: "日常",
+                color: "#059669",
+                createdAt: "2026-06-24T10:00:00.000Z",
+                updatedAt: "2026-06-24T10:00:00.000Z",
+                deletedAt: null,
+              }),
+              metadata: { hasPendingWrites: false },
+            },
+          ],
         };
       }
       return {
-        docs: [{
-          id: "word-1",
-          data: () => ({
-            text: "侬好",
-            tagId: "tag-1",
-            toneNote: "开口轻一点",
-            recording: null,
-            createdAt: "2026-06-24T10:00:00.000Z",
-            updatedAt: "2026-06-24T10:01:00.000Z",
-            deletedAt: null
-          }),
-          metadata: { hasPendingWrites: false }
-        }]
+        docs: [
+          {
+            id: "word-1",
+            data: () => ({
+              text: "侬好",
+              tagId: "tag-1",
+              toneNote: "开口轻一点",
+              recording: null,
+              createdAt: "2026-06-24T10:00:00.000Z",
+              updatedAt: "2026-06-24T10:01:00.000Z",
+              deletedAt: null,
+            }),
+            metadata: { hasPendingWrites: false },
+          },
+        ],
       };
     });
     const { createFirebaseAwareApi } = await import("./firebaseCloudApi");
     const api = createFirebaseAwareApi(createLocalApi());
 
     await expect(api.vocabulary.load()).resolves.toEqual({
-      tags: [{
-        id: "tag-1",
-        name: "日常",
-        color: "#059669",
-        wordCount: 1,
-        hasPendingWrites: false
-      }],
-      words: [{
-        id: "word-1",
-        text: "侬好",
-        tagId: "tag-1",
-        tagName: "日常",
-        tagColor: "#059669",
-        toneNote: "开口轻一点",
-        audioDurationMs: null,
-        hasRecording: false,
-        createdAt: "2026-06-24T10:00:00.000Z",
-        updatedAt: "2026-06-24T10:01:00.000Z",
-        syncSource: "cloud",
-        hasPendingWrites: false,
-        recordingUploadStatus: undefined
-      }]
+      tags: [
+        {
+          id: "tag-1",
+          name: "日常",
+          color: "#059669",
+          wordCount: 1,
+          hasPendingWrites: false,
+        },
+      ],
+      words: [
+        {
+          id: "word-1",
+          text: "侬好",
+          tagId: "tag-1",
+          tagName: "日常",
+          tagColor: "#059669",
+          toneNote: "开口轻一点",
+          audioDurationMs: null,
+          hasRecording: false,
+          createdAt: "2026-06-24T10:00:00.000Z",
+          updatedAt: "2026-06-24T10:01:00.000Z",
+          syncSource: "cloud",
+          hasPendingWrites: false,
+          recordingUploadStatus: undefined,
+        },
+      ],
     });
     expect(firebaseMocks.getDocs).toHaveBeenCalledTimes(2);
   });
@@ -211,18 +226,20 @@ describe("Firebase cloud API", () => {
     const localApi = createLocalApi();
     const api = createFirebaseAwareApi(localApi);
 
-    await expect(api.auth?.signIn({ email: "learner@example.com", password: "123456" })).resolves.toEqual({
+    await expect(
+      api.auth?.signIn({ email: "learner@example.com", password: "123456" }),
+    ).resolves.toEqual({
       user: {
         uid: "user-1",
         email: "learner@example.com",
-        emailVerified: false
-      }
+        emailVerified: false,
+      },
     });
 
     expect(firebaseMocks.signInWithEmailAndPassword).toHaveBeenCalledWith(
       firebaseMocks.auth,
       "learner@example.com",
-      "123456"
+      "123456",
     );
     expect(firebaseMocks.getDoc).not.toHaveBeenCalled();
     expect(firebaseMocks.setDoc).not.toHaveBeenCalled();
@@ -239,9 +256,9 @@ describe("Firebase cloud API", () => {
       user: {
         uid: "user-1",
         email: "learner@example.com",
-        emailVerified: false
+        emailVerified: false,
       },
-      isEnabled: true
+      isEnabled: true,
     });
 
     expect(firebaseMocks.getDoc).toHaveBeenCalled();
@@ -252,26 +269,31 @@ describe("Firebase cloud API", () => {
   it("imports local recordings through the typed desktop read API", async () => {
     const { createFirebaseAwareApi } = await import("./firebaseCloudApi");
     const localApi = createLocalApi({
-      words: [{
-        id: "word-1",
-        text: "侬好",
-        tagId: null,
-        tagName: null,
-        tagColor: null,
-        toneNote: "",
-        audioDurationMs: 1200,
-        hasRecording: true,
-        createdAt: "2026-06-24T00:00:00.000Z",
-        updatedAt: "2026-06-24T00:00:00.000Z"
-      }],
+      words: [
+        {
+          id: "word-1",
+          text: "侬好",
+          tagId: null,
+          tagName: null,
+          tagColor: null,
+          toneNote: "",
+          audioDurationMs: 1200,
+          hasRecording: true,
+          createdAt: "2026-06-24T00:00:00.000Z",
+          updatedAt: "2026-06-24T00:00:00.000Z",
+        },
+      ],
       recordingData: {
         audioBuffer: new Uint8Array([1, 2, 3]).buffer,
-        mimeType: "audio/webm"
-      }
+        mimeType: "audio/webm",
+      },
     });
     const api = createFirebaseAwareApi(localApi);
 
-    await expect(api.cloudSync?.enable()).resolves.toMatchObject({ mode: "cloud", isEnabled: true });
+    await expect(api.cloudSync?.enable()).resolves.toMatchObject({
+      mode: "cloud",
+      isEnabled: true,
+    });
 
     expect(localApi.recordings.readForWord).toHaveBeenCalledWith("word-1");
     expect(localApi.recordings.getPlaybackUrl).not.toHaveBeenCalled();
@@ -282,37 +304,42 @@ describe("Firebase cloud API", () => {
         recording: expect.objectContaining({
           storagePath: expect.stringContaining("recordings/user-1/word-1/"),
           mimeType: "audio/webm",
-          durationMs: 1200
-        })
-      })
+          durationMs: 1200,
+        }),
+      }),
     );
   });
 
   it("does not fail cloud activation when a local recording cannot be read", async () => {
     const { createFirebaseAwareApi } = await import("./firebaseCloudApi");
     const localApi = createLocalApi({
-      words: [{
-        id: "word-1",
-        text: "侬好",
-        tagId: null,
-        tagName: null,
-        tagColor: null,
-        toneNote: "",
-        audioDurationMs: 1200,
-        hasRecording: true,
-        createdAt: "2026-06-24T00:00:00.000Z",
-        updatedAt: "2026-06-24T00:00:00.000Z"
-      }],
-      recordingReadError: new TypeError("Failed to fetch")
+      words: [
+        {
+          id: "word-1",
+          text: "侬好",
+          tagId: null,
+          tagName: null,
+          tagColor: null,
+          toneNote: "",
+          audioDurationMs: 1200,
+          hasRecording: true,
+          createdAt: "2026-06-24T00:00:00.000Z",
+          updatedAt: "2026-06-24T00:00:00.000Z",
+        },
+      ],
+      recordingReadError: new TypeError("Failed to fetch"),
     });
     const api = createFirebaseAwareApi(localApi);
 
-    await expect(api.cloudSync?.enable()).resolves.toMatchObject({ mode: "cloud", isEnabled: true });
+    await expect(api.cloudSync?.enable()).resolves.toMatchObject({
+      mode: "cloud",
+      isEnabled: true,
+    });
 
     expect(firebaseMocks.uploadBytes).not.toHaveBeenCalled();
     expect(firebaseMocks.setDoc).toHaveBeenCalledWith(
       { path: "users/user-1/words/word-1" },
-      expect.objectContaining({ recording: null })
+      expect.objectContaining({ recording: null }),
     );
     expect(localStorage.getItem("pronunciation-vault-cloud-mode")).toBe("cloud");
   });
@@ -342,7 +369,9 @@ describe("Firebase cloud API", () => {
   });
 
   it("keeps a persisted auth user whose last sign-in is within 30 days", async () => {
-    firebaseMocks.auth.currentUser.metadata.lastSignInTime = new Date(Date.now() - 29 * 24 * 60 * 60 * 1000).toISOString();
+    firebaseMocks.auth.currentUser.metadata.lastSignInTime = new Date(
+      Date.now() - 29 * 24 * 60 * 60 * 1000,
+    ).toISOString();
     const { createFirebaseAwareApi } = await import("./firebaseCloudApi");
     const api = createFirebaseAwareApi(createLocalApi());
 
@@ -350,15 +379,17 @@ describe("Firebase cloud API", () => {
       user: {
         uid: "user-1",
         email: "learner@example.com",
-        emailVerified: false
-      }
+        emailVerified: false,
+      },
     });
     expect(firebaseMocks.signOut).not.toHaveBeenCalled();
   });
 
   it("signs out a persisted auth user whose last sign-in is older than 30 days", async () => {
     localStorage.setItem("pronunciation-vault-cloud-mode", "cloud");
-    firebaseMocks.auth.currentUser.metadata.lastSignInTime = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000).toISOString();
+    firebaseMocks.auth.currentUser.metadata.lastSignInTime = new Date(
+      Date.now() - 31 * 24 * 60 * 60 * 1000,
+    ).toISOString();
     const { createFirebaseAwareApi } = await import("./firebaseCloudApi");
     const api = createFirebaseAwareApi(createLocalApi());
 
@@ -380,7 +411,7 @@ describe("Firebase cloud API", () => {
       mode: "cloud",
       platform: "web",
       pendingRecordingUploads: 0,
-      failedRecordingUploads: 0
+      failedRecordingUploads: 0,
     });
     expect(snapshot?.uidHash).toMatch(/^[a-f0-9]{32}$|^fnv-[a-f0-9]{8}$/);
     expect(JSON.stringify(snapshot)).not.toContain("user-1");
@@ -390,7 +421,7 @@ describe("Firebase cloud API", () => {
       "firestore",
       "storage",
       "functions",
-      "recordingQueue"
+      "recordingQueue",
     ]);
   });
 
@@ -407,35 +438,37 @@ describe("Firebase cloud API", () => {
         method: "POST",
         headers: expect.objectContaining({
           authorization: "Bearer firebase-token",
-          "content-type": "application/json"
-        })
-      })
+          "content-type": "application/json",
+        }),
+      }),
     );
   });
 });
 
-function createLocalApi(options: {
-  words?: Awaited<ReturnType<VocabApi["words"]["list"]>>;
-  tags?: Awaited<ReturnType<VocabApi["tags"]["list"]>>;
-  recordingData?: Awaited<ReturnType<NonNullable<VocabApi["recordings"]["readForWord"]>>>;
-  recordingReadError?: Error;
-} = {}): VocabApi {
+function createLocalApi(
+  options: {
+    words?: Awaited<ReturnType<VocabApi["words"]["list"]>>;
+    tags?: Awaited<ReturnType<VocabApi["tags"]["list"]>>;
+    recordingData?: Awaited<ReturnType<NonNullable<VocabApi["recordings"]["readForWord"]>>>;
+    recordingReadError?: Error;
+  } = {},
+): VocabApi {
   return {
     vocabulary: {
       load: vi.fn(async () => ({
         words: options.words ?? [],
-        tags: options.tags ?? []
-      }))
+        tags: options.tags ?? [],
+      })),
     },
     words: {
       list: vi.fn(async () => options.words ?? []),
       create: vi.fn(),
       update: vi.fn(),
-      delete: vi.fn()
+      delete: vi.fn(),
     },
     tags: {
       list: vi.fn(async () => options.tags ?? []),
-      create: vi.fn()
+      create: vi.fn(),
     },
     recordings: {
       saveForWord: vi.fn(),
@@ -445,7 +478,7 @@ function createLocalApi(options: {
           throw options.recordingReadError;
         }
         return options.recordingData ?? null;
-      })
-    }
+      }),
+    },
   };
 }

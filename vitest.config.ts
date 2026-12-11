@@ -7,7 +7,13 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["src/test/setup.ts"],
-    exclude: ["**/node_modules/**", "**/dist/**", "**/dist-electron/**", "**/mobile/**", "**/firebase/**"],
-    css: true
-  }
+    exclude: [
+      "**/node_modules/**",
+      "**/dist/**",
+      "**/dist-electron/**",
+      "**/mobile/**",
+      "**/firebase/**",
+    ],
+    css: true,
+  },
 });

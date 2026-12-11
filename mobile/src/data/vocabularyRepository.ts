@@ -2,7 +2,7 @@ import {
   type TagRecord,
   UNTAGGED_FILTER_ID,
   type WordInput,
-  type WordListFilters
+  type WordListFilters,
 } from "../../../shared/types";
 import type { SQLiteDatabase } from "expo-sqlite";
 import type {
@@ -13,7 +13,7 @@ import type {
   SavedRecordingInput,
   SqlValue,
   VocabDatabase,
-  VocabularyRepositoryApi
+  VocabularyRepositoryApi,
 } from "./types";
 
 const TAG_COLORS = ["#2563eb", "#059669", "#7c3aed", "#d97706", "#dc2626", "#0891b2"];
@@ -25,7 +25,7 @@ export function createExpoDatabaseAdapter(db: SQLiteDatabase): VocabDatabase {
     execAsync: (sql: string) => db.execAsync(sql),
     runAsync: (sql: string, params: SqlValue[] = []) => db.runAsync(sql, params),
     getAllAsync: <T>(sql: string, params: SqlValue[] = []) => db.getAllAsync<T>(sql, params),
-    getFirstAsync: <T>(sql: string, params: SqlValue[] = []) => db.getFirstAsync<T>(sql, params)
+    getFirstAsync: <T>(sql: string, params: SqlValue[] = []) => db.getFirstAsync<T>(sql, params),
   };
 }
 
@@ -101,7 +101,9 @@ export class VocabularyRepository implements VocabularyRepositoryApi {
         params.push(`%${tagQuery}%`);
       }
     } else if (trimmedQuery.length > 0) {
-      where.push("(LOWER(w.text) LIKE LOWER(?) OR LOWER(w.tone_note) LIKE LOWER(?) OR LOWER(t.name) LIKE LOWER(?))");
+      where.push(
+        "(LOWER(w.text) LIKE LOWER(?) OR LOWER(w.tone_note) LIKE LOWER(?) OR LOWER(t.name) LIKE LOWER(?))",
+      );
       params.push(`%${trimmedQuery}%`, `%${trimmedQuery}%`, `%${trimmedQuery}%`);
     }
 
@@ -125,7 +127,7 @@ export class VocabularyRepository implements VocabularyRepositoryApi {
         ${where.length > 0 ? `WHERE ${where.join(" AND ")}` : ""}
         ORDER BY datetime(w.updated_at) DESC, datetime(w.created_at) DESC
       `,
-      params
+      params,
     );
 
     return rows.map(mapWordRow);
@@ -148,7 +150,7 @@ export class VocabularyRepository implements VocabularyRepositoryApi {
       id: String(row.id),
       name: String(row.name),
       color: String(row.color),
-      wordCount: Number(row.wordCount ?? 0)
+      wordCount: Number(row.wordCount ?? 0),
     }));
   }
 
@@ -160,7 +162,7 @@ export class VocabularyRepository implements VocabularyRepositoryApi {
 
     const existing = await this.db.getFirstAsync<SqlRow>(
       "SELECT id, name, color, 0 AS wordCount FROM tags WHERE LOWER(name) = LOWER(?)",
-      [normalizedName]
+      [normalizedName],
     );
 
     if (existing) {
@@ -168,7 +170,7 @@ export class VocabularyRepository implements VocabularyRepositoryApi {
         id: String(existing.id),
         name: String(existing.name),
         color: String(existing.color),
-        wordCount: Number(existing.wordCount ?? 0)
+        wordCount: Number(existing.wordCount ?? 0),
       };
     }
 
@@ -180,7 +182,7 @@ export class VocabularyRepository implements VocabularyRepositoryApi {
       id,
       normalizedName,
       color,
-      now
+      now,
     ]);
 
     const created = (await this.listTags()).find((tag) => tag.id === id);
@@ -197,7 +199,7 @@ export class VocabularyRepository implements VocabularyRepositoryApi {
         INSERT INTO words (id, text, tag_id, tone_note, created_at, updated_at)
         VALUES (?, ?, ?, ?, ?, ?)
       `,
-      [id, text, normalizeTagId(input.tagId), input.toneNote.trim(), now, now]
+      [id, text, normalizeTagId(input.tagId), input.toneNote.trim(), now, now],
     );
 
     return this.requireWord(id);
@@ -214,7 +216,7 @@ export class VocabularyRepository implements VocabularyRepositoryApi {
         SET text = ?, tag_id = ?, tone_note = ?, updated_at = ?
         WHERE id = ?
       `,
-      [text, normalizeTagId(input.tagId), input.toneNote.trim(), now, id]
+      [text, normalizeTagId(input.tagId), input.toneNote.trim(), now, id],
     );
 
     return this.requireWord(id);
@@ -228,7 +230,7 @@ export class VocabularyRepository implements VocabularyRepositoryApi {
 
     await this.db.runAsync("DELETE FROM words WHERE id = ?", [id]);
     return {
-      recordingUri: typeof existing.audio_uri === "string" ? existing.audio_uri : null
+      recordingUri: typeof existing.audio_uri === "string" ? existing.audio_uri : null,
     };
   }
 
@@ -245,12 +247,12 @@ export class VocabularyRepository implements VocabularyRepositoryApi {
         SET audio_uri = ?, audio_mime = ?, audio_duration_ms = ?, updated_at = ?
         WHERE id = ?
       `,
-      [input.uri, input.mimeType, Math.max(0, Math.round(input.durationMs)), now, input.wordId]
+      [input.uri, input.mimeType, Math.max(0, Math.round(input.durationMs)), now, input.wordId],
     );
 
     return {
       word: await this.requireWord(input.wordId),
-      oldRecordingUri
+      oldRecordingUri,
     };
   }
 
@@ -274,7 +276,7 @@ export class VocabularyRepository implements VocabularyRepositoryApi {
         LEFT JOIN tags t ON t.id = w.tag_id
         WHERE w.id = ?
       `,
-      [id]
+      [id],
     );
 
     if (!row) {
@@ -307,7 +309,9 @@ function normalizeTagId(tagId: string | null): string | null {
 }
 
 function createId(): string {
-  return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  return (
+    globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`
+  );
 }
 
 function mapWordRow(row: SqlRow): MobileWordRecord {
@@ -322,9 +326,12 @@ function mapWordRow(row: SqlRow): MobileWordRecord {
     toneNote: String(row.toneNote ?? ""),
     recordingUri,
     audioMimeType: row.audioMimeType ? String(row.audioMimeType) : null,
-    audioDurationMs: row.audioDurationMs === null || row.audioDurationMs === undefined ? null : Number(row.audioDurationMs),
+    audioDurationMs:
+      row.audioDurationMs === null || row.audioDurationMs === undefined
+        ? null
+        : Number(row.audioDurationMs),
     hasRecording: Number(row.hasRecording) === 1,
     createdAt: String(row.createdAt),
-    updatedAt: String(row.updatedAt)
+    updatedAt: String(row.updatedAt),
   };
 }

@@ -8,7 +8,7 @@ import {
   type VocabularyLibrary,
   type WordInput,
   type WordListFilters,
-  type WordRecord
+  type WordRecord,
 } from "../shared/types";
 import { filterWords } from "../shared/vocabulary";
 
@@ -28,44 +28,60 @@ const previewRecordingUrls = new Map<string, string>();
 const baseApi = window.vocabApi ?? createPreviewApi();
 let cloudApiPromise: Promise<VocabApi> | null = null;
 
-export const api: VocabApi = import.meta.env.MODE === "test" ? baseApi : createLazyFirebaseApi(baseApi);
+export const api: VocabApi =
+  import.meta.env.MODE === "test" ? baseApi : createLazyFirebaseApi(baseApi);
 export const isElectronRuntime = Boolean(window.vocabApi);
 
 function createLazyFirebaseApi(localApi: VocabApi): VocabApi {
   const shouldUseCloud = () => localStorage.getItem(CLOUD_MODE_KEY) === "cloud";
   const getCloudApi = async () => {
-    cloudApiPromise ??= import("./firebaseCloudApi").then((module) => module.createFirebaseAwareApi(localApi));
+    cloudApiPromise ??= import("./firebaseCloudApi").then((module) =>
+      module.createFirebaseAwareApi(localApi),
+    );
     return cloudApiPromise;
   };
 
   return {
     vocabulary: {
-      load: async () => shouldUseCloud() ? (await getCloudApi()).vocabulary.load() : localApi.vocabulary.load()
+      load: async () =>
+        shouldUseCloud() ? (await getCloudApi()).vocabulary.load() : localApi.vocabulary.load(),
     },
     words: {
-      list: async (filters?: WordListFilters) => shouldUseCloud() ? (await getCloudApi()).words.list(filters) : localApi.words.list(filters),
-      create: async (input: WordInput) => shouldUseCloud() ? (await getCloudApi()).words.create(input) : localApi.words.create(input),
+      list: async (filters?: WordListFilters) =>
+        shouldUseCloud() ? (await getCloudApi()).words.list(filters) : localApi.words.list(filters),
+      create: async (input: WordInput) =>
+        shouldUseCloud() ? (await getCloudApi()).words.create(input) : localApi.words.create(input),
       update: async (id: string, input: WordInput) =>
-        shouldUseCloud() ? (await getCloudApi()).words.update(id, input) : localApi.words.update(id, input),
-      delete: async (id: string) => shouldUseCloud() ? (await getCloudApi()).words.delete(id) : localApi.words.delete(id)
+        shouldUseCloud()
+          ? (await getCloudApi()).words.update(id, input)
+          : localApi.words.update(id, input),
+      delete: async (id: string) =>
+        shouldUseCloud() ? (await getCloudApi()).words.delete(id) : localApi.words.delete(id),
     },
     tags: {
-      list: async () => shouldUseCloud() ? (await getCloudApi()).tags.list() : localApi.tags.list(),
-      create: async (name: string) => shouldUseCloud() ? (await getCloudApi()).tags.create(name) : localApi.tags.create(name)
+      list: async () =>
+        shouldUseCloud() ? (await getCloudApi()).tags.list() : localApi.tags.list(),
+      create: async (name: string) =>
+        shouldUseCloud() ? (await getCloudApi()).tags.create(name) : localApi.tags.create(name),
     },
     recordings: {
       saveForWord: async (input: RecordingSaveInput) =>
-        shouldUseCloud() ? (await getCloudApi()).recordings.saveForWord(input) : localApi.recordings.saveForWord(input),
+        shouldUseCloud()
+          ? (await getCloudApi()).recordings.saveForWord(input)
+          : localApi.recordings.saveForWord(input),
       getPlaybackUrl: async (wordId: string) =>
-        shouldUseCloud() ? (await getCloudApi()).recordings.getPlaybackUrl(wordId) : localApi.recordings.getPlaybackUrl(wordId),
-      readForWord: async (wordId: string) => localApi.recordings.readForWord?.(wordId) ?? null
+        shouldUseCloud()
+          ? (await getCloudApi()).recordings.getPlaybackUrl(wordId)
+          : localApi.recordings.getPlaybackUrl(wordId),
+      readForWord: async (wordId: string) => localApi.recordings.readForWord?.(wordId) ?? null,
     },
     auth: {
       getState: async () => (await getCloudApi()).auth?.getState() ?? { user: null },
       signIn: async (input) => (await getCloudApi()).auth?.signIn(input) ?? { user: null },
       signUp: async (input) => (await getCloudApi()).auth?.signUp(input) ?? { user: null },
-      sendVerificationEmail: async () => (await getCloudApi()).auth?.sendVerificationEmail() ?? { user: null },
-      signOut: async () => (await getCloudApi()).auth?.signOut() ?? { user: null }
+      sendVerificationEmail: async () =>
+        (await getCloudApi()).auth?.sendVerificationEmail() ?? { user: null },
+      signOut: async () => (await getCloudApi()).auth?.signOut() ?? { user: null },
     },
     cloudSync: {
       getStatus: async () => {
@@ -74,10 +90,14 @@ function createLazyFirebaseApi(localApi: VocabApi): VocabApi {
         }
         return (await getCloudApi()).cloudSync?.getStatus() ?? localCloudStatus();
       },
-      enable: async () => (await getCloudApi()).cloudSync?.enable() ?? Promise.reject(new Error("云同步不可用")),
-      disable: async () => (await getCloudApi()).cloudSync?.disable() ?? Promise.reject(new Error("云同步不可用")),
-      refresh: async () => (await getCloudApi()).cloudSync?.refresh() ?? Promise.reject(new Error("云同步不可用")),
-      subscribe: async (listener) => (await getCloudApi()).cloudSync?.subscribe?.(listener) ?? (() => undefined)
+      enable: async () =>
+        (await getCloudApi()).cloudSync?.enable() ?? Promise.reject(new Error("云同步不可用")),
+      disable: async () =>
+        (await getCloudApi()).cloudSync?.disable() ?? Promise.reject(new Error("云同步不可用")),
+      refresh: async () =>
+        (await getCloudApi()).cloudSync?.refresh() ?? Promise.reject(new Error("云同步不可用")),
+      subscribe: async (listener) =>
+        (await getCloudApi()).cloudSync?.subscribe?.(listener) ?? (() => undefined),
     },
     monitor: {
       getSnapshot: async () => {
@@ -87,8 +107,9 @@ function createLazyFirebaseApi(localApi: VocabApi): VocabApi {
         return (await getCloudApi()).monitor?.getSnapshot() ?? localMonitorSnapshot();
       },
       submitSnapshot: async (snapshot: MonitorSnapshot) =>
-        (await getCloudApi()).monitor?.submitSnapshot(snapshot) ?? Promise.reject(new Error("诊断上报不可用"))
-    }
+        (await getCloudApi()).monitor?.submitSnapshot(snapshot) ??
+        Promise.reject(new Error("诊断上报不可用")),
+    },
   };
 }
 
@@ -101,7 +122,7 @@ function localCloudStatus() {
     isOnline: navigator.onLine,
     isSyncing: false,
     pendingRecordingUploads: 0,
-    lastSyncError: null
+    lastSyncError: null,
   };
 }
 
@@ -112,7 +133,7 @@ function localMonitorSnapshot(): MonitorSnapshot {
     localHealthCheck("firestore", "unknown", "cloud sync is not active"),
     localHealthCheck("storage", "unknown", "cloud sync is not active"),
     localHealthCheck("functions", "unknown", "cloud sync is not active"),
-    localHealthCheck("recordingQueue", "ok", "recording upload queue is empty")
+    localHealthCheck("recordingQueue", "ok", "recording upload queue is empty"),
   ];
   return {
     schemaVersion: 1,
@@ -124,28 +145,33 @@ function localMonitorSnapshot(): MonitorSnapshot {
     isOnline: navigator.onLine,
     pendingRecordingUploads: 0,
     failedRecordingUploads: 0,
-    checks
+    checks,
   };
 }
 
-function localHealthCheck(service: HealthCheckResult["service"], status: HealthStatus, message: string): HealthCheckResult {
+function localHealthCheck(
+  service: HealthCheckResult["service"],
+  status: HealthStatus,
+  message: string,
+): HealthCheckResult {
   return {
     service,
     status,
     latencyMs: null,
     checkedAt: new Date().toISOString(),
     message,
-    errorCode: null
+    errorCode: null,
   };
 }
 
 function createPreviewApi(): VocabApi {
   return {
     vocabulary: {
-      load: async () => clonePreviewLibrary(loadPreviewState())
+      load: async () => clonePreviewLibrary(loadPreviewState()),
     },
     words: {
-      list: async (filters?: WordListFilters) => filterWords(clonePreviewLibrary(loadPreviewState()).words, filters),
+      list: async (filters?: WordListFilters) =>
+        filterWords(clonePreviewLibrary(loadPreviewState()).words, filters),
       create: async (input: WordInput) => {
         const state = loadPreviewState();
         const now = new Date().toISOString();
@@ -159,7 +185,7 @@ function createPreviewApi(): VocabApi {
           audioDurationMs: null,
           hasRecording: false,
           createdAt: now,
-          updatedAt: now
+          updatedAt: now,
         };
 
         state.words.unshift(word);
@@ -190,14 +216,16 @@ function createPreviewApi(): VocabApi {
           URL.revokeObjectURL(url);
           previewRecordingUrls.delete(id);
         }
-      }
+      },
     },
     tags: {
       list: async () => clonePreviewLibrary(loadPreviewState()).tags,
       create: async (name: string) => {
         const state = loadPreviewState();
         const normalizedName = name.trim();
-        const existing = state.tags.find((tag) => tag.name.toLowerCase() === normalizedName.toLowerCase());
+        const existing = state.tags.find(
+          (tag) => tag.name.toLowerCase() === normalizedName.toLowerCase(),
+        );
         if (existing) {
           return existing;
         }
@@ -206,12 +234,12 @@ function createPreviewApi(): VocabApi {
           id: createId(),
           name: normalizedName,
           color: ["#2563eb", "#059669", "#7c3aed", "#d97706", "#dc2626"][state.tags.length % 5],
-          wordCount: 0
+          wordCount: 0,
         };
         state.tags.push(tag);
         savePreviewState(state);
         return tag;
-      }
+      },
     },
     recordings: {
       saveForWord: async (input: RecordingSaveInput) => {
@@ -244,10 +272,10 @@ function createPreviewApi(): VocabApi {
         const blob = await response.blob();
         return {
           audioBuffer: await blob.arrayBuffer(),
-          mimeType: blob.type || "audio/webm"
+          mimeType: blob.type || "audio/webm",
         };
-      }
-    }
+      },
+    },
   };
 }
 
@@ -255,7 +283,7 @@ function clonePreviewLibrary(state: PreviewState): VocabularyLibrary {
   const fresh = withFreshCounts(state);
   return {
     words: fresh.words.map((word) => ({ ...word })),
-    tags: fresh.tags.map((tag) => ({ ...tag }))
+    tags: fresh.tags.map((tag) => ({ ...tag })),
   };
 }
 
@@ -270,7 +298,7 @@ function loadPreviewState(): PreviewState {
   const tags: TagRecord[] = [
     { id: "tag-lesson-1", name: "第一课", color: "#2563eb", wordCount: 0 },
     { id: "tag-daily", name: "日常", color: "#059669", wordCount: 0 },
-    { id: "tag-place", name: "地点", color: "#7c3aed", wordCount: 0 }
+    { id: "tag-place", name: "地点", color: "#7c3aed", wordCount: 0 },
   ];
   const words: PreviewWord[] = [
     {
@@ -283,7 +311,7 @@ function loadPreviewState(): PreviewState {
       audioDurationMs: null,
       hasRecording: false,
       createdAt: now,
-      updatedAt: now
+      updatedAt: now,
     },
     {
       id: "word-2",
@@ -295,7 +323,7 @@ function loadPreviewState(): PreviewState {
       audioDurationMs: null,
       hasRecording: false,
       createdAt: now,
-      updatedAt: now
+      updatedAt: now,
     },
     {
       id: "word-3",
@@ -307,8 +335,8 @@ function loadPreviewState(): PreviewState {
       audioDurationMs: null,
       hasRecording: false,
       createdAt: now,
-      updatedAt: now
-    }
+      updatedAt: now,
+    },
   ];
 
   const state = withFreshCounts({ tags, words });
@@ -325,12 +353,12 @@ function withFreshCounts(state: PreviewState): PreviewState {
     words: state.words.map((word) => ({
       ...word,
       tagName: tagNameForId(state.tags, word.tagId),
-      tagColor: tagColorForId(state.tags, word.tagId)
+      tagColor: tagColorForId(state.tags, word.tagId),
     })),
     tags: state.tags.map((tag) => ({
       ...tag,
-      wordCount: state.words.filter((word) => word.tagId === tag.id).length
-    }))
+      wordCount: state.words.filter((word) => word.tagId === tag.id).length,
+    })),
   };
 }
 

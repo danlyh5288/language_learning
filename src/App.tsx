@@ -23,7 +23,7 @@ import {
   Tag,
   Trash2,
   UserRound,
-  X
+  X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import appLogo from "../assets/app-logo.svg";
@@ -33,7 +33,7 @@ import {
   type Locale,
   messages,
   readStoredLocale,
-  writeStoredLocale
+  writeStoredLocale,
 } from "./i18n";
 import {
   type AuthState,
@@ -44,7 +44,7 @@ import {
   type MonitorSnapshot,
   UNTAGGED_FILTER_ID,
   type WordInput,
-  type WordRecord
+  type WordRecord,
 } from "../shared/types";
 import { filterWords } from "../shared/vocabulary";
 
@@ -64,7 +64,7 @@ type LoadCloudStatusOptions = {
 const emptyDraft: WordInput = {
   text: "",
   tagId: null,
-  toneNote: ""
+  toneNote: "",
 };
 
 const UNTAGGED_SELECT_VALUE = "__untagged__";
@@ -106,27 +106,36 @@ export default function App() {
     writeStoredLocale(nextLocale);
   }, []);
 
-  const loadCloudStatus = useCallback(async ({ authState, showError = false, assumeCloudEnabled = false }: LoadCloudStatusOptions = {}) => {
-    if (!api.cloudSync) {
-      return;
-    }
-    try {
-      const nextStatus = await api.cloudSync.getStatus();
-      if (!nextStatus.user && authState?.user) {
-        setCloudStatus(cloudStatusFromAuthState(authState, nextStatus, assumeCloudEnabled));
-      } else {
-        setCloudStatus(nextStatus);
+  const loadCloudStatus = useCallback(
+    async ({
+      authState,
+      showError = false,
+      assumeCloudEnabled = false,
+    }: LoadCloudStatusOptions = {}) => {
+      if (!api.cloudSync) {
+        return;
       }
-      setCloudError(null);
-    } catch (caught) {
-      if (authState) {
-        setCloudStatus((current) => cloudStatusFromAuthState(authState, current, assumeCloudEnabled));
+      try {
+        const nextStatus = await api.cloudSync.getStatus();
+        if (!nextStatus.user && authState?.user) {
+          setCloudStatus(cloudStatusFromAuthState(authState, nextStatus, assumeCloudEnabled));
+        } else {
+          setCloudStatus(nextStatus);
+        }
+        setCloudError(null);
+      } catch (caught) {
+        if (authState) {
+          setCloudStatus((current) =>
+            cloudStatusFromAuthState(authState, current, assumeCloudEnabled),
+          );
+        }
+        if (showError) {
+          setCloudError(cloudErrorMessage(caught, i18n));
+        }
       }
-      if (showError) {
-        setCloudError(cloudErrorMessage(caught, i18n));
-      }
-    }
-  }, [i18n]);
+    },
+    [i18n],
+  );
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
@@ -160,17 +169,20 @@ export default function App() {
     let unsubscribe: (() => void) | null = null;
     let cancelled = false;
 
-    void api.cloudSync.subscribe(() => {
-      void loadData();
-    }).then((nextUnsubscribe) => {
-      if (cancelled) {
-        nextUnsubscribe();
-        return;
-      }
-      unsubscribe = nextUnsubscribe;
-    }).catch((caught) => {
-      setCloudError(cloudErrorMessage(caught, i18n));
-    });
+    void api.cloudSync
+      .subscribe(() => {
+        void loadData();
+      })
+      .then((nextUnsubscribe) => {
+        if (cancelled) {
+          nextUnsubscribe();
+          return;
+        }
+        unsubscribe = nextUnsubscribe;
+      })
+      .catch((caught) => {
+        setCloudError(cloudErrorMessage(caught, i18n));
+      });
 
     return () => {
       cancelled = true;
@@ -217,7 +229,13 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [i18n, pendingRecording, selectedWord?.hasRecording, selectedWord?.id, selectedWord?.updatedAt]);
+  }, [
+    i18n,
+    pendingRecording,
+    selectedWord?.hasRecording,
+    selectedWord?.id,
+    selectedWord?.updatedAt,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -228,7 +246,10 @@ export default function App() {
     };
   }, [pendingRecording]);
 
-  const words = useMemo(() => filterWords(allWords, { query, tagId: activeTagId }), [activeTagId, allWords, query]);
+  const words = useMemo(
+    () => filterWords(allWords, { query, tagId: activeTagId }),
+    [activeTagId, allWords, query],
+  );
   const untaggedCount = useMemo(() => allWords.filter((word) => !word.tagId).length, [allWords]);
   const duplicateWord = useMemo(() => {
     if (isSaving) {
@@ -241,12 +262,13 @@ export default function App() {
     }
 
     return (
-      allWords.find((word) => word.text === normalized && word.id !== selectedWord?.id) ??
-      null
+      allWords.find((word) => word.text === normalized && word.id !== selectedWord?.id) ?? null
     );
   }, [allWords, draft.text, isSaving, selectedWord?.id]);
 
-  const title = isCreating ? i18n.detail.newWordTitle : selectedWord?.text ?? i18n.detail.selectWordTitle;
+  const title = isCreating
+    ? i18n.detail.newWordTitle
+    : (selectedWord?.text ?? i18n.detail.selectWordTitle);
   const canSave = draft.text.trim().length > 0 && !isSaving;
 
   const openAuthModal = useCallback((mode: AuthMode) => {
@@ -280,7 +302,7 @@ export default function App() {
     setDraft({
       text: word.text,
       tagId: word.tagId,
-      toneNote: word.toneNote
+      toneNote: word.toneNote,
     });
     setMessage(null);
     setError(null);
@@ -320,16 +342,17 @@ export default function App() {
     setError(null);
     setMessage(null);
     try {
-      let savedWord = isCreating || !selectedWord
-        ? await api.words.create(draft)
-        : await api.words.update(selectedWord.id, draft);
+      let savedWord =
+        isCreating || !selectedWord
+          ? await api.words.create(draft)
+          : await api.words.update(selectedWord.id, draft);
 
       if (pendingRecording) {
         savedWord = await api.recordings.saveForWord({
           wordId: savedWord.id,
           audioBuffer: await pendingRecording.blob.arrayBuffer(),
           mimeType: pendingRecording.blob.type || "audio/webm",
-          durationMs: pendingRecording.durationMs
+          durationMs: pendingRecording.durationMs,
         });
         clearPendingRecording();
       }
@@ -339,7 +362,7 @@ export default function App() {
       setDraft({
         text: savedWord.text,
         tagId: savedWord.tagId,
-        toneNote: savedWord.toneNote
+        toneNote: savedWord.toneNote,
       });
       setMessage(i18n.status.saved);
       await loadData();
@@ -406,7 +429,7 @@ export default function App() {
     setPendingRecording({
       blob,
       durationMs,
-      url: URL.createObjectURL(blob)
+      url: URL.createObjectURL(blob),
     });
     setMessage(i18n.status.newRecordingPending);
   }
@@ -624,10 +647,14 @@ export default function App() {
     setMonitorError(null);
     setMonitorMessage(null);
     try {
-      const snapshot = monitorSnapshot ?? await api.monitor.getSnapshot();
+      const snapshot = monitorSnapshot ?? (await api.monitor.getSnapshot());
       setMonitorSnapshot(snapshot);
       const result = await api.monitor.submitSnapshot(snapshot);
-      setMonitorMessage(result.accepted ? i18n.cloudMessages.diagnosticsSubmitted : i18n.cloudMessages.diagnosticsSkipped);
+      setMonitorMessage(
+        result.accepted
+          ? i18n.cloudMessages.diagnosticsSubmitted
+          : i18n.cloudMessages.diagnosticsSkipped,
+      );
     } catch (caught) {
       setMonitorError(errorMessage(caught, i18n));
     } finally {
@@ -654,7 +681,13 @@ export default function App() {
             </div>
             <div>
               <h1>{i18n.app.name}</h1>
-              <p>{cloudStatus?.isEnabled ? i18n.app.cloudMode : isElectronRuntime ? i18n.app.localMode : i18n.app.browserPreview}</p>
+              <p>
+                {cloudStatus?.isEnabled
+                  ? i18n.app.cloudMode
+                  : isElectronRuntime
+                    ? i18n.app.localMode
+                    : i18n.app.browserPreview}
+              </p>
             </div>
           </div>
 
@@ -713,206 +746,253 @@ export default function App() {
           />
         </aside>
 
-      <section className="word-column" aria-label={i18n.list.ariaLabel}>
-        <header className="list-header">
-          <div className="search-wrap">
-            <Search size={17} />
-            <input
-              aria-label={i18n.list.searchLabel}
-              placeholder={i18n.list.searchPlaceholder}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-            {query ? (
-              <button className="icon-button compact" type="button" aria-label={i18n.list.clearSearch} onClick={() => setQuery("")}>
-                <X size={15} />
+        <section className="word-column" aria-label={i18n.list.ariaLabel}>
+          <header className="list-header">
+            <div className="search-wrap">
+              <Search size={17} />
+              <input
+                aria-label={i18n.list.searchLabel}
+                placeholder={i18n.list.searchPlaceholder}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+              {query ? (
+                <button
+                  className="icon-button compact"
+                  type="button"
+                  aria-label={i18n.list.clearSearch}
+                  onClick={() => setQuery("")}
+                >
+                  <X size={15} />
+                </button>
+              ) : null}
+            </div>
+            <button className="primary-button" type="button" onClick={startNewWord}>
+              <Plus size={17} />
+              {i18n.list.addWord}
+            </button>
+          </header>
+
+          <div className="list-meta">
+            <span>{isLoading ? i18n.list.loading : i18n.list.wordCount(words.length)}</span>
+            {activeTagId || query ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTagId(null);
+                  setQuery("");
+                }}
+              >
+                {i18n.list.clearFilters}
               </button>
             ) : null}
           </div>
-          <button className="primary-button" type="button" onClick={startNewWord}>
-            <Plus size={17} />
-            {i18n.list.addWord}
-          </button>
-        </header>
 
-        <div className="list-meta">
-          <span>{isLoading ? i18n.list.loading : i18n.list.wordCount(words.length)}</span>
-          {activeTagId || query ? <button type="button" onClick={() => { setActiveTagId(null); setQuery(""); }}>{i18n.list.clearFilters}</button> : null}
-        </div>
+          <div className="word-list">
+            {words.length === 0 ? (
+              <div className="empty-list">
+                <p>{i18n.list.noMatches}</p>
+                <button type="button" onClick={startNewWord}>
+                  {i18n.list.addFirstWord}
+                </button>
+              </div>
+            ) : (
+              words.map((word) => (
+                <WordRow
+                  i18n={i18n}
+                  key={word.id}
+                  word={word}
+                  selected={selectedWord?.id === word.id}
+                  playing={playingWordId === word.id}
+                  onSelect={() => selectWord(word)}
+                  onPlay={() => void playListRecording(word)}
+                />
+              ))
+            )}
+          </div>
+        </section>
 
-        <div className="word-list">
-          {words.length === 0 ? (
-            <div className="empty-list">
-              <p>{i18n.list.noMatches}</p>
-              <button type="button" onClick={startNewWord}>{i18n.list.addFirstWord}</button>
+        <section className="detail-panel" aria-label={i18n.detail.ariaLabel}>
+          <div className="detail-title-row">
+            <div>
+              <span className="eyebrow">
+                {isCreating
+                  ? i18n.detail.add
+                  : selectedWord
+                    ? i18n.detail.edit
+                    : i18n.detail.details}
+              </span>
+              <h2>{title}</h2>
+            </div>
+            {selectedWord ? (
+              <button
+                className="icon-button danger"
+                type="button"
+                aria-label={i18n.detail.deleteWord}
+                onClick={() => void deleteSelectedWord()}
+              >
+                <Trash2 size={18} />
+              </button>
+            ) : null}
+          </div>
+
+          {!selectedWord && !isCreating ? (
+            <div className="empty-detail">
+              <BookOpen size={36} />
+              <p>{i18n.detail.empty}</p>
             </div>
           ) : (
-            words.map((word) => (
-              <WordRow
-                i18n={i18n}
-                key={word.id}
-                word={word}
-                selected={selectedWord?.id === word.id}
-                playing={playingWordId === word.id}
-                onSelect={() => selectWord(word)}
-                onPlay={() => void playListRecording(word)}
-              />
-            ))
-          )}
-        </div>
-      </section>
+            <>
+              <label className="field">
+                <span>{i18n.detail.wordLabel}</span>
+                <input
+                  value={draft.text}
+                  placeholder={i18n.detail.wordPlaceholder}
+                  onChange={(event) => updateDraft({ text: event.target.value })}
+                />
+              </label>
 
-      <section className="detail-panel" aria-label={i18n.detail.ariaLabel}>
-        <div className="detail-title-row">
-          <div>
-            <span className="eyebrow">{isCreating ? i18n.detail.add : selectedWord ? i18n.detail.edit : i18n.detail.details}</span>
-            <h2>{title}</h2>
-          </div>
-          {selectedWord ? (
-            <button className="icon-button danger" type="button" aria-label={i18n.detail.deleteWord} onClick={() => void deleteSelectedWord()}>
-              <Trash2 size={18} />
-            </button>
-          ) : null}
-        </div>
+              {duplicateWord ? (
+                <div className="inline-warning">
+                  <AlertCircle size={16} />
+                  {i18n.detail.duplicateWord(duplicateWord.text)}
+                </div>
+              ) : null}
 
-        {!selectedWord && !isCreating ? (
-          <div className="empty-detail">
-            <BookOpen size={36} />
-            <p>{i18n.detail.empty}</p>
-          </div>
-        ) : (
-          <>
-            <label className="field">
-              <span>{i18n.detail.wordLabel}</span>
-              <input
-                value={draft.text}
-                placeholder={i18n.detail.wordPlaceholder}
-                onChange={(event) => updateDraft({ text: event.target.value })}
-              />
-            </label>
+              <div className="field-grid">
+                <div className="field">
+                  <span>{i18n.detail.tagLabel}</span>
+                  <TagSelect
+                    i18n={i18n}
+                    value={draft.tagId}
+                    tags={tags}
+                    onChange={(tagId) => updateDraft({ tagId })}
+                  />
+                </div>
 
-            {duplicateWord ? (
-              <div className="inline-warning">
-                <AlertCircle size={16} />
-                {i18n.detail.duplicateWord(duplicateWord.text)}
+                <div className="field">
+                  <span>{i18n.detail.newTagLabel}</span>
+                  <div className="inline-create">
+                    <input
+                      value={newTagName}
+                      placeholder={i18n.detail.newTagPlaceholder}
+                      onChange={(event) => setNewTagName(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          void createTag();
+                        }
+                      }}
+                    />
+                    <button
+                      className="icon-button"
+                      type="button"
+                      aria-label={i18n.detail.createTag}
+                      onClick={() => void createTag()}
+                    >
+                      <Plus size={16} />
+                    </button>
+                  </div>
+                </div>
               </div>
-            ) : null}
 
-            <div className="field-grid">
-              <div className="field">
-                <span>{i18n.detail.tagLabel}</span>
-                <TagSelect
+              <label className="field">
+                <span>{i18n.detail.toneNoteLabel}</span>
+                <textarea
+                  value={draft.toneNote}
+                  placeholder={i18n.detail.toneNotePlaceholder}
+                  rows={5}
+                  onChange={(event) => updateDraft({ toneNote: event.target.value })}
+                />
+              </label>
+
+              <div className="audio-surface">
+                <div className="audio-heading">
+                  <div>
+                    <span>{i18n.detail.pronunciationRecording}</span>
+                    <strong>
+                      {pendingRecording
+                        ? i18n.detail.newRecording(formatDuration(pendingRecording.durationMs))
+                        : selectedWord?.hasRecording
+                          ? formatDuration(selectedWord.audioDurationMs)
+                          : i18n.detail.noRecording}
+                    </strong>
+                  </div>
+                  {pendingRecording ? (
+                    <span className="pending-pill">{i18n.detail.pendingSave}</span>
+                  ) : null}
+                </div>
+
+                {playbackUrl ? (
+                  <audio className="audio-player" controls src={playbackUrl} />
+                ) : (
+                  <div className="audio-placeholder">{i18n.detail.audioPlaceholder}</div>
+                )}
+
+                <AudioRecorder
                   i18n={i18n}
-                  value={draft.tagId}
-                  tags={tags}
-                  onChange={(tagId) => updateDraft({ tagId })}
+                  hasExistingRecording={Boolean(selectedWord?.hasRecording || pendingRecording)}
+                  hasPendingRecording={Boolean(pendingRecording)}
+                  idleDurationMs={
+                    pendingRecording?.durationMs ?? selectedWord?.audioDurationMs ?? null
+                  }
+                  onDiscard={clearPendingRecording}
+                  onPreview={handlePendingRecording}
                 />
               </div>
 
-              <div className="field">
-                <span>{i18n.detail.newTagLabel}</span>
-                <div className="inline-create">
-                  <input
-                    value={newTagName}
-                    placeholder={i18n.detail.newTagPlaceholder}
-                    onChange={(event) => setNewTagName(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") {
-                        event.preventDefault();
-                        void createTag();
-                      }
-                    }}
-                  />
-                  <button className="icon-button" type="button" aria-label={i18n.detail.createTag} onClick={() => void createTag()}>
-                    <Plus size={16} />
-                  </button>
+              <footer className="detail-actions">
+                <div className="status-area" role="status">
+                  {error ? <span className="status error">{error}</span> : null}
+                  {message && !error ? (
+                    <span className="status ok">
+                      <Check size={15} />
+                      {message}
+                    </span>
+                  ) : null}
                 </div>
-              </div>
-            </div>
-
-            <label className="field">
-              <span>{i18n.detail.toneNoteLabel}</span>
-              <textarea
-                value={draft.toneNote}
-                placeholder={i18n.detail.toneNotePlaceholder}
-                rows={5}
-                onChange={(event) => updateDraft({ toneNote: event.target.value })}
-              />
-            </label>
-
-            <div className="audio-surface">
-              <div className="audio-heading">
-                <div>
-                  <span>{i18n.detail.pronunciationRecording}</span>
-                  <strong>
-                    {pendingRecording
-                      ? i18n.detail.newRecording(formatDuration(pendingRecording.durationMs))
-                      : selectedWord?.hasRecording
-                        ? formatDuration(selectedWord.audioDurationMs)
-                        : i18n.detail.noRecording}
-                  </strong>
-                </div>
-                {pendingRecording ? <span className="pending-pill">{i18n.detail.pendingSave}</span> : null}
-              </div>
-
-              {playbackUrl ? (
-                <audio className="audio-player" controls src={playbackUrl} />
-              ) : (
-                <div className="audio-placeholder">{i18n.detail.audioPlaceholder}</div>
-              )}
-
-              <AudioRecorder
-                i18n={i18n}
-                hasExistingRecording={Boolean(selectedWord?.hasRecording || pendingRecording)}
-                hasPendingRecording={Boolean(pendingRecording)}
-                idleDurationMs={pendingRecording?.durationMs ?? selectedWord?.audioDurationMs ?? null}
-                onDiscard={clearPendingRecording}
-                onPreview={handlePendingRecording}
-              />
-            </div>
-
-            <footer className="detail-actions">
-              <div className="status-area" role="status">
-                {error ? <span className="status error">{error}</span> : null}
-                {message && !error ? <span className="status ok"><Check size={15} />{message}</span> : null}
-              </div>
-              <button className="primary-button save-button" type="button" disabled={!canSave} onClick={() => void saveDraft()}>
-                <Save size={17} />
-                {isSaving ? i18n.detail.saving : i18n.detail.save}
-              </button>
-            </footer>
-          </>
-        )}
-      </section>
-    </main>
-    {authMode ? (
-      <AuthModal
-        i18n={i18n}
-        mode={authMode}
-        email={authEmail}
-        password={authPassword}
-        busy={isCloudBusy}
-        error={cloudError}
-        onEmailChange={setAuthEmail}
-        onPasswordChange={setAuthPassword}
-        onModeChange={openAuthModal}
-        onClose={closeAuthModal}
-        onSubmit={authMode === "signIn" ? () => void signIn() : () => void signUp()}
-      />
-    ) : null}
-    {isMonitorOpen ? (
-      <MonitorModal
-        i18n={i18n}
-        locale={locale}
-        snapshot={monitorSnapshot}
-        busy={isMonitorBusy}
-        message={monitorMessage}
-        error={monitorError}
-        onClose={() => setIsMonitorOpen(false)}
-        onRefresh={() => void refreshMonitor()}
-        onSubmit={() => void submitMonitorSnapshot()}
-      />
-    ) : null}
+                <button
+                  className="primary-button save-button"
+                  type="button"
+                  disabled={!canSave}
+                  onClick={() => void saveDraft()}
+                >
+                  <Save size={17} />
+                  {isSaving ? i18n.detail.saving : i18n.detail.save}
+                </button>
+              </footer>
+            </>
+          )}
+        </section>
+      </main>
+      {authMode ? (
+        <AuthModal
+          i18n={i18n}
+          mode={authMode}
+          email={authEmail}
+          password={authPassword}
+          busy={isCloudBusy}
+          error={cloudError}
+          onEmailChange={setAuthEmail}
+          onPasswordChange={setAuthPassword}
+          onModeChange={openAuthModal}
+          onClose={closeAuthModal}
+          onSubmit={authMode === "signIn" ? () => void signIn() : () => void signUp()}
+        />
+      ) : null}
+      {isMonitorOpen ? (
+        <MonitorModal
+          i18n={i18n}
+          locale={locale}
+          snapshot={monitorSnapshot}
+          busy={isMonitorBusy}
+          message={monitorMessage}
+          error={monitorError}
+          onClose={() => setIsMonitorOpen(false)}
+          onRefresh={() => void refreshMonitor()}
+          onSubmit={() => void submitMonitorSnapshot()}
+        />
+      ) : null}
     </>
   );
 }
@@ -956,7 +1036,7 @@ function AccountMenu({
   onEnable,
   onDisable,
   onRefresh,
-  onOpenMonitor
+  onOpenMonitor,
 }: AccountMenuProps) {
   const signedIn = Boolean(status?.user);
   const emailVerified = status?.user?.emailVerified ?? false;
@@ -1002,7 +1082,7 @@ function AccountMenu({
               <div>
                 <strong>{accountLabel}</strong>
                 <span title={status?.user?.email ?? undefined}>
-                  {signedIn ? status?.user?.email ?? i18n.account.signedIn : statusLabel}
+                  {signedIn ? (status?.user?.email ?? i18n.account.signedIn) : statusLabel}
                 </span>
               </div>
             </div>
@@ -1013,11 +1093,19 @@ function AccountMenu({
             {!signedIn ? (
               <>
                 <DropdownMenu.Separator className="account-menu-separator" />
-                <DropdownMenu.Item className="account-menu-item" disabled={busy} onSelect={() => onOpenAuth("signIn")}>
+                <DropdownMenu.Item
+                  className="account-menu-item"
+                  disabled={busy}
+                  onSelect={() => onOpenAuth("signIn")}
+                >
                   <LogIn size={15} />
                   <span>{i18n.account.signIn}</span>
                 </DropdownMenu.Item>
-                <DropdownMenu.Item className="account-menu-item" disabled={busy} onSelect={() => onOpenAuth("signUp")}>
+                <DropdownMenu.Item
+                  className="account-menu-item"
+                  disabled={busy}
+                  onSelect={() => onOpenAuth("signUp")}
+                >
                   <Plus size={15} />
                   <span>{i18n.account.signUp}</span>
                 </DropdownMenu.Item>
@@ -1029,7 +1117,10 @@ function AccountMenu({
               <Languages size={14} />
               <span>{i18n.account.language}</span>
             </DropdownMenu.Label>
-            <DropdownMenu.RadioGroup value={locale} onValueChange={(value) => onLocaleChange(value as Locale)}>
+            <DropdownMenu.RadioGroup
+              value={locale}
+              onValueChange={(value) => onLocaleChange(value as Locale)}
+            >
               <DropdownMenu.RadioItem className="account-menu-radio" value="en">
                 <span className="account-menu-indicator-slot" aria-hidden="true">
                   <DropdownMenu.ItemIndicator className="account-menu-indicator">
@@ -1056,32 +1147,56 @@ function AccountMenu({
                   <span>{i18n.account.cloudSync}</span>
                 </DropdownMenu.Label>
                 {status?.isEnabled ? (
-                  <DropdownMenu.Item className="account-menu-item" disabled={busy} onSelect={() => onDisable()}>
+                  <DropdownMenu.Item
+                    className="account-menu-item"
+                    disabled={busy}
+                    onSelect={() => onDisable()}
+                  >
                     <Cloud size={15} />
                     <span>{i18n.account.disable}</span>
                   </DropdownMenu.Item>
                 ) : (
-                  <DropdownMenu.Item className="account-menu-item" disabled={!canEnableCloud} onSelect={() => onEnable()}>
+                  <DropdownMenu.Item
+                    className="account-menu-item"
+                    disabled={!canEnableCloud}
+                    onSelect={() => onEnable()}
+                  >
                     <Cloud size={15} />
                     <span>{i18n.account.enable}</span>
                   </DropdownMenu.Item>
                 )}
                 {!emailVerified ? (
-                  <DropdownMenu.Item className="account-menu-item" disabled={busy} onSelect={() => onSendVerificationEmail()}>
+                  <DropdownMenu.Item
+                    className="account-menu-item"
+                    disabled={busy}
+                    onSelect={() => onSendVerificationEmail()}
+                  >
                     <RefreshCw size={15} />
                     <span>{i18n.account.resendVerification}</span>
                   </DropdownMenu.Item>
                 ) : null}
-                <DropdownMenu.Item className="account-menu-item" disabled={busy} onSelect={() => onRefresh()}>
+                <DropdownMenu.Item
+                  className="account-menu-item"
+                  disabled={busy}
+                  onSelect={() => onRefresh()}
+                >
                   <RefreshCw size={15} />
                   <span>{i18n.account.refreshCloudSync}</span>
                 </DropdownMenu.Item>
-                <DropdownMenu.Item className="account-menu-item" disabled={busy} onSelect={() => onOpenMonitor()}>
+                <DropdownMenu.Item
+                  className="account-menu-item"
+                  disabled={busy}
+                  onSelect={() => onOpenMonitor()}
+                >
                   <Activity size={15} />
                   <span>{i18n.account.diagnostics}</span>
                 </DropdownMenu.Item>
                 <DropdownMenu.Separator className="account-menu-separator" />
-                <DropdownMenu.Item className="account-menu-item danger" disabled={busy} onSelect={() => onSignOut()}>
+                <DropdownMenu.Item
+                  className="account-menu-item danger"
+                  disabled={busy}
+                  onSelect={() => onSignOut()}
+                >
                   <LogOut size={15} />
                   <span>{i18n.account.signOutShort}</span>
                 </DropdownMenu.Item>
@@ -1090,8 +1205,17 @@ function AccountMenu({
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
-      {error ? <p className="cloud-feedback error" role="alert">{error}</p> : null}
-      {message && !error ? <p className="cloud-feedback ok" role="status"><Check size={14} />{message}</p> : null}
+      {error ? (
+        <p className="cloud-feedback error" role="alert">
+          {error}
+        </p>
+      ) : null}
+      {message && !error ? (
+        <p className="cloud-feedback ok" role="status">
+          <Check size={14} />
+          {message}
+        </p>
+      ) : null}
     </section>
   );
 }
@@ -1117,16 +1241,19 @@ function MonitorModal({
   error,
   onClose,
   onRefresh,
-  onSubmit
+  onSubmit,
 }: MonitorModalProps) {
   const overallStatus = snapshot ? summarizeMonitorStatus(snapshot) : "unknown";
 
   return (
-    <Dialog.Root open onOpenChange={(open) => {
-      if (!open && !busy) {
-        onClose();
-      }
-    }}>
+    <Dialog.Root
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) {
+          onClose();
+        }
+      }}
+    >
       <Dialog.Portal>
         <Dialog.Overlay className="dialog-overlay" />
         <Dialog.Content className="dialog-content monitor-modal">
@@ -1138,19 +1265,26 @@ function MonitorModal({
               </Dialog.Title>
             </div>
             <Dialog.Close asChild>
-              <button className="icon-button compact" type="button" aria-label={i18n.monitor.close} disabled={busy}>
+              <button
+                className="icon-button compact"
+                type="button"
+                aria-label={i18n.monitor.close}
+                disabled={busy}
+              >
                 <X size={15} />
               </button>
             </Dialog.Close>
           </div>
-          <Dialog.Description className="sr-only">
-            {i18n.monitor.empty}
-          </Dialog.Description>
+          <Dialog.Description className="sr-only">{i18n.monitor.empty}</Dialog.Description>
 
           <div className="monitor-summary">
             <span className={`health-dot ${overallStatus}`} />
             <strong>{healthStatusLabel(overallStatus, i18n)}</strong>
-            <span>{snapshot ? new Date(snapshot.checkedAt).toLocaleString(locale === "zh" ? "zh-CN" : "en-US") : i18n.monitor.notChecked}</span>
+            <span>
+              {snapshot
+                ? new Date(snapshot.checkedAt).toLocaleString(locale === "zh" ? "zh-CN" : "en-US")
+                : i18n.monitor.notChecked}
+            </span>
           </div>
 
           {snapshot ? (
@@ -1162,7 +1296,12 @@ function MonitorModal({
               <span>uid hash</span>
               <strong>{snapshot.uidHash ?? "none"}</strong>
               <span>recordings</span>
-              <strong>{i18n.monitor.recordingsSummary(snapshot.pendingRecordingUploads, snapshot.failedRecordingUploads)}</strong>
+              <strong>
+                {i18n.monitor.recordingsSummary(
+                  snapshot.pendingRecordingUploads,
+                  snapshot.failedRecordingUploads,
+                )}
+              </strong>
             </div>
           ) : null}
 
@@ -1177,20 +1316,32 @@ function MonitorModal({
                 </div>
                 <span>{check.latencyMs === null ? "n/a" : `${check.latencyMs} ms`}</span>
               </div>
-            )) ?? (
-              <div className="monitor-empty">{i18n.monitor.empty}</div>
-            )}
+            )) ?? <div className="monitor-empty">{i18n.monitor.empty}</div>}
           </div>
 
-          {error ? <p className="cloud-feedback error" role="alert">{error}</p> : null}
-          {message && !error ? <p className="cloud-feedback ok" role="status"><Check size={14} />{message}</p> : null}
+          {error ? (
+            <p className="cloud-feedback error" role="alert">
+              {error}
+            </p>
+          ) : null}
+          {message && !error ? (
+            <p className="cloud-feedback ok" role="status">
+              <Check size={14} />
+              {message}
+            </p>
+          ) : null}
 
           <div className="auth-modal-actions">
             <button className="secondary-button" type="button" disabled={busy} onClick={onRefresh}>
               <RefreshCw size={15} />
               {busy ? i18n.monitor.refreshing : i18n.monitor.refresh}
             </button>
-            <button className="primary-button" type="button" disabled={busy || !snapshot} onClick={onSubmit}>
+            <button
+              className="primary-button"
+              type="button"
+              disabled={busy || !snapshot}
+              onClick={onSubmit}
+            >
               <Cloud size={15} />
               {busy ? i18n.monitor.submitting : i18n.monitor.submit}
             </button>
@@ -1226,7 +1377,7 @@ function AuthModal({
   onPasswordChange,
   onModeChange,
   onClose,
-  onSubmit
+  onSubmit,
 }: AuthModalProps) {
   const isSignIn = mode === "signIn";
   const passwordTooShort = password.length > 0 && password.length < 6;
@@ -1242,11 +1393,14 @@ function AuthModal({
   }
 
   return (
-    <Dialog.Root open onOpenChange={(open) => {
-      if (!open && !busy) {
-        onClose();
-      }
-    }}>
+    <Dialog.Root
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) {
+          onClose();
+        }
+      }}
+    >
       <Dialog.Portal>
         <Dialog.Overlay className="dialog-overlay" />
         <Dialog.Content className="dialog-content auth-modal">
@@ -1258,7 +1412,12 @@ function AuthModal({
               </Dialog.Title>
             </div>
             <Dialog.Close asChild>
-              <button className="icon-button compact" type="button" aria-label={i18n.auth.close} disabled={busy}>
+              <button
+                className="icon-button compact"
+                type="button"
+                aria-label={i18n.auth.close}
+                disabled={busy}
+              >
                 <X size={15} />
               </button>
             </Dialog.Close>
@@ -1292,9 +1451,18 @@ function AuthModal({
             <Dialog.Description className="cloud-helper" id="auth-modal-help">
               {authHelpText}
             </Dialog.Description>
-            {error ? <p className="cloud-feedback error" role="alert">{error}</p> : null}
+            {error ? (
+              <p className="cloud-feedback error" role="alert">
+                {error}
+              </p>
+            ) : null}
             <div className="auth-modal-actions">
-              <button className="secondary-button" type="button" disabled={busy} onClick={() => onModeChange(isSignIn ? "signUp" : "signIn")}>
+              <button
+                className="secondary-button"
+                type="button"
+                disabled={busy}
+                onClick={() => onModeChange(isSignIn ? "signUp" : "signIn")}
+              >
                 {isSignIn ? i18n.auth.switchToSignUp : i18n.auth.switchToSignIn}
               </button>
               <button className="primary-button" type="submit" disabled={!canSubmitAuth}>
@@ -1320,7 +1488,9 @@ function TagSelect({ i18n, value, tags, onChange }: TagSelectProps) {
   return (
     <Select.Root
       value={value ?? UNTAGGED_SELECT_VALUE}
-      onValueChange={(nextValue) => onChange(nextValue === UNTAGGED_SELECT_VALUE ? null : nextValue)}
+      onValueChange={(nextValue) =>
+        onChange(nextValue === UNTAGGED_SELECT_VALUE ? null : nextValue)
+      }
     >
       <Select.Trigger className="tag-select-trigger" aria-label={i18n.detail.tagLabel}>
         <Select.Value />
@@ -1354,7 +1524,11 @@ function TagSelect({ i18n, value, tags, onChange }: TagSelectProps) {
 
 function FilterButton({ active, icon, label, count, onClick }: FilterButtonProps) {
   return (
-    <button className={`filter-button ${active ? "is-active" : ""}`} type="button" onClick={onClick}>
+    <button
+      className={`filter-button ${active ? "is-active" : ""}`}
+      type="button"
+      onClick={onClick}
+    >
       {icon}
       <span>{label}</span>
       <span className="tag-count">{count}</span>
@@ -1400,7 +1574,9 @@ function WordRow({ i18n, word, selected, playing, onSelect, onPlay }: WordRowPro
       <div className="word-row-main">
         <div className="word-row-title">
           <strong>{word.text}</strong>
-          <span className="duration">{word.hasRecording ? formatDuration(word.audioDurationMs) : i18n.wordRow.noRecording}</span>
+          <span className="duration">
+            {word.hasRecording ? formatDuration(word.audioDurationMs) : i18n.wordRow.noRecording}
+          </span>
         </div>
         <p>{word.toneNote || i18n.wordRow.noNote}</p>
       </div>
@@ -1420,7 +1596,14 @@ type AudioRecorderProps = {
   onDiscard: () => void;
 };
 
-function AudioRecorder({ i18n, hasExistingRecording, hasPendingRecording, idleDurationMs, onPreview, onDiscard }: AudioRecorderProps) {
+function AudioRecorder({
+  i18n,
+  hasExistingRecording,
+  hasPendingRecording,
+  idleDurationMs,
+  onPreview,
+  onDiscard,
+}: AudioRecorderProps) {
   const [status, setStatus] = useState<"idle" | "recording" | "processing">("idle");
   const [elapsedMs, setElapsedMs] = useState(0);
   const [level, setLevel] = useState(0);
@@ -1491,7 +1674,9 @@ function AudioRecorder({ i18n, hasExistingRecording, hasPendingRecording, idleDu
 
       recorder.addEventListener("stop", () => {
         const durationMs = performance.now() - startedAtRef.current;
-        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || mimeType || "audio/webm" });
+        const blob = new Blob(chunksRef.current, {
+          type: recorder.mimeType || mimeType || "audio/webm",
+        });
         cleanupMedia();
         setElapsedMs(durationMs);
         setStatus("idle");
@@ -1539,7 +1724,12 @@ function AudioRecorder({ i18n, hasExistingRecording, hasPendingRecording, idleDu
     <div className="recorder">
       <div className="recorder-controls">
         {status === "recording" || status === "processing" ? (
-          <button className="record-button is-recording" type="button" disabled={status === "processing"} onClick={stopRecording}>
+          <button
+            className="record-button is-recording"
+            type="button"
+            disabled={status === "processing"}
+            onClick={stopRecording}
+          >
             <Square size={16} fill="currentColor" />
             {status === "processing" ? i18n.recorder.processing : i18n.recorder.stop}
           </button>
@@ -1560,7 +1750,10 @@ function AudioRecorder({ i18n, hasExistingRecording, hasPendingRecording, idleDu
         <span className="timer">{formatDuration(timerDurationMs)}</span>
       </div>
 
-      <div className={`level-meter ${status === "recording" ? "is-live" : ""}`} aria-label={i18n.recorder.inputLevel}>
+      <div
+        className={`level-meter ${status === "recording" ? "is-live" : ""}`}
+        aria-label={i18n.recorder.inputLevel}
+      >
         {Array.from({ length: 22 }, (_, index) => (
           <span
             key={index}
@@ -1569,7 +1762,12 @@ function AudioRecorder({ i18n, hasExistingRecording, hasPendingRecording, idleDu
         ))}
       </div>
 
-      {recordingError ? <div className="inline-warning"><AlertCircle size={16} />{recordingError}</div> : null}
+      {recordingError ? (
+        <div className="inline-warning">
+          <AlertCircle size={16} />
+          {recordingError}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -1637,7 +1835,7 @@ function serviceLabel(service: string): string {
 function cloudStatusFromAuthState(
   authState: AuthState,
   current: CloudSyncStatus | null,
-  assumeCloudEnabled = false
+  assumeCloudEnabled = false,
 ): CloudSyncStatus {
   if (!authState.user) {
     return {
@@ -1648,14 +1846,18 @@ function cloudStatusFromAuthState(
       isOnline: navigator.onLine,
       isSyncing: false,
       pendingRecordingUploads: 0,
-      lastSyncError: null
+      lastSyncError: null,
     };
   }
 
   return cloudStatusForUser(authState.user, current, assumeCloudEnabled);
 }
 
-function cloudStatusForUser(user: CloudUser, current: CloudSyncStatus | null, assumeCloudEnabled = false): CloudSyncStatus {
+function cloudStatusForUser(
+  user: CloudUser,
+  current: CloudSyncStatus | null,
+  assumeCloudEnabled = false,
+): CloudSyncStatus {
   const sameUser = current?.user?.uid === user.uid;
   const isEnabled = sameUser ? current.isEnabled || assumeCloudEnabled : assumeCloudEnabled;
   return {
@@ -1666,7 +1868,7 @@ function cloudStatusForUser(user: CloudUser, current: CloudSyncStatus | null, as
     isOnline: navigator.onLine,
     isSyncing: false,
     pendingRecordingUploads: sameUser ? current.pendingRecordingUploads : 0,
-    lastSyncError: null
+    lastSyncError: null,
   };
 }
 
@@ -1734,6 +1936,9 @@ function isFirestoreOfflineError(caught: unknown): boolean {
   if (code === "unavailable") {
     return true;
   }
-  const message = caught instanceof Error ? caught.message : String((caught as { message?: unknown }).message ?? "");
+  const message =
+    caught instanceof Error
+      ? caught.message
+      : String((caught as { message?: unknown }).message ?? "");
   return message.includes("client is offline");
 }

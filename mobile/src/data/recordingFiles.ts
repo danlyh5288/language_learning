@@ -29,7 +29,7 @@ export const expoRecordingFiles: RecordingFileStore = {
     } catch {
       // Missing temp files should not block saving or deleting vocabulary metadata.
     }
-  }
+  },
 };
 
 function extensionFromUri(uri: string): string {

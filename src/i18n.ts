@@ -178,19 +178,19 @@ const enMessages: I18nMessages = {
   locale: {
     ariaLabel: "Language",
     english: "EN",
-    chinese: "中文"
+    chinese: "中文",
   },
   app: {
     name: "Pronunciation Vault",
     cloudMode: "Cloud mode",
     localMode: "Local mode",
-    browserPreview: "Browser preview"
+    browserPreview: "Browser preview",
   },
   sidebar: {
     all: "All",
     untagged: "Untagged",
     tags: "Tags",
-    noTags: "No tags yet"
+    noTags: "No tags yet",
   },
   list: {
     ariaLabel: "Word list",
@@ -202,7 +202,7 @@ const enMessages: I18nMessages = {
     wordCount: (count) => `${count} ${count === 1 ? "word" : "words"}`,
     clearFilters: "Clear filters",
     noMatches: "No matching words",
-    addFirstWord: "Add the first word"
+    addFirstWord: "Add the first word",
   },
   detail: {
     ariaLabel: "Word details",
@@ -213,7 +213,8 @@ const enMessages: I18nMessages = {
     selectWordTitle: "Select a word",
     empty: "Select or add a word",
     deleteWord: "Delete word",
-    deleteConfirm: (word) => `Delete "${word}"? Its recording will also be removed from this device.`,
+    deleteConfirm: (word) =>
+      `Delete "${word}"? Its recording will also be removed from this device.`,
     wordLabel: "Word",
     wordPlaceholder: "e.g. hello",
     duplicateWord: (word) => `Duplicate word: ${word}`,
@@ -230,12 +231,12 @@ const enMessages: I18nMessages = {
     pendingSave: "Pending save",
     audioPlaceholder: "Save a recording to preview it here",
     save: "Save",
-    saving: "Saving"
+    saving: "Saving",
   },
   status: {
     saved: "Saved",
     deleted: "Deleted",
-    newRecordingPending: "New recording pending save"
+    newRecordingPending: "New recording pending save",
   },
   account: {
     ariaLabel: "Account",
@@ -256,7 +257,8 @@ const enMessages: I18nMessages = {
     localMode: "Local mode",
     signedInCloudDisabled: "Signed in · cloud sync disabled",
     cloudModeSynced: "Cloud mode · synced",
-    cloudModePendingUploads: (count) => `Cloud mode · ${count} recording ${count === 1 ? "upload" : "uploads"} pending`
+    cloudModePendingUploads: (count) =>
+      `Cloud mode · ${count} recording ${count === 1 ? "upload" : "uploads"} pending`,
   },
   cloudMessages: {
     signedInEnablingCloud: "Signed in; enabling cloud sync",
@@ -273,7 +275,7 @@ const enMessages: I18nMessages = {
     diagnosticsRefreshed: "Diagnostics refreshed",
     diagnosticsSubmitUnavailable: "Diagnostics upload unavailable",
     diagnosticsSubmitted: "Diagnostics submitted",
-    diagnosticsSkipped: "OpenObserve is not configured; diagnostics were not submitted"
+    diagnosticsSkipped: "OpenObserve is not configured; diagnostics were not submitted",
   },
   auth: {
     cloudSyncAccount: "Cloud sync account",
@@ -289,7 +291,7 @@ const enMessages: I18nMessages = {
     switchToSignUp: "Create account instead",
     switchToSignIn: "Use existing account",
     submitting: "Submitting",
-    close: "Close"
+    close: "Close",
   },
   monitor: {
     eyebrow: "Cloud sync diagnostics",
@@ -306,14 +308,14 @@ const enMessages: I18nMessages = {
       ok: "healthy",
       degraded: "degraded",
       down: "down",
-      unknown: "unknown"
-    }
+      unknown: "unknown",
+    },
   },
   wordRow: {
     play: (word) => `Play ${word}`,
     noRecording: "No recording",
     noNote: "No notes",
-    untagged: "Untagged"
+    untagged: "Untagged",
   },
   recorder: {
     unsupported: "Recording is not supported in this environment",
@@ -324,7 +326,7 @@ const enMessages: I18nMessages = {
     record: "Record",
     discard: "Discard",
     inputLevel: "Input level",
-    microphonePermissionDenied: "Microphone permission was denied"
+    microphonePermissionDenied: "Microphone permission was denied",
   },
   errors: {
     firestoreOffline: "Cannot connect to Firebase. Check your network and try again.",
@@ -336,40 +338,43 @@ const enMessages: I18nMessages = {
     authTooManyRequests: "Too many attempts. Please try again later.",
     authNetworkFailed: "Network connection failed. Please try again later.",
     authRequiresRecentLogin: "Please sign in again before continuing.",
-    cloudActivationUnavailable: "Signed in, but cloud sync could not be enabled. Confirm the Firebase project has a default Firestore database and deployed Firestore/Storage rules.",
-    cloudActivationPermission: "Signed in, but cloud sync permission was denied. Confirm Firestore/Storage rules are deployed to the current Firebase project.",
-    cloudActivationGeneric: (message) => `Signed in, but cloud sync could not be enabled: ${message}`,
+    cloudActivationUnavailable:
+      "Signed in, but cloud sync could not be enabled. Confirm the Firebase project has a default Firestore database and deployed Firestore/Storage rules.",
+    cloudActivationPermission:
+      "Signed in, but cloud sync permission was denied. Confirm Firestore/Storage rules are deployed to the current Firebase project.",
+    cloudActivationGeneric: (message) =>
+      `Signed in, but cloud sync could not be enabled: ${message}`,
     messageOverrides: {
-      "请先登录后再发送验证邮件": "Sign in before sending a verification email.",
-      "请先登录后再开启云同步": "Sign in before enabling cloud sync.",
-      "请先登录后再上报诊断": "Sign in before submitting diagnostics.",
-      "标签名称不能为空": "Tag name cannot be empty",
-      "词条不存在": "Word does not exist",
-      "词条不能为空": "Word cannot be empty",
-      "操作失败": "Operation failed",
-      "云同步不可用": "Cloud sync unavailable",
-      "诊断上报不可用": "Diagnostics upload unavailable"
-    }
-  }
+      请先登录后再发送验证邮件: "Sign in before sending a verification email.",
+      请先登录后再开启云同步: "Sign in before enabling cloud sync.",
+      请先登录后再上报诊断: "Sign in before submitting diagnostics.",
+      标签名称不能为空: "Tag name cannot be empty",
+      词条不存在: "Word does not exist",
+      词条不能为空: "Word cannot be empty",
+      操作失败: "Operation failed",
+      云同步不可用: "Cloud sync unavailable",
+      诊断上报不可用: "Diagnostics upload unavailable",
+    },
+  },
 };
 
 const zhMessages: I18nMessages = {
   locale: {
     ariaLabel: "语言",
     english: "EN",
-    chinese: "中文"
+    chinese: "中文",
   },
   app: {
     name: "发音词库",
     cloudMode: "云端模式",
     localMode: "本地模式",
-    browserPreview: "浏览器预览"
+    browserPreview: "浏览器预览",
   },
   sidebar: {
     all: "全部",
     untagged: "未分类",
     tags: "标签",
-    noTags: "暂无标签"
+    noTags: "暂无标签",
   },
   list: {
     ariaLabel: "词条列表",
@@ -381,7 +386,7 @@ const zhMessages: I18nMessages = {
     wordCount: (count) => `${count} 个词条`,
     clearFilters: "清除筛选",
     noMatches: "暂无匹配词条",
-    addFirstWord: "添加第一个词"
+    addFirstWord: "添加第一个词",
   },
   detail: {
     ariaLabel: "词条详情",
@@ -409,12 +414,12 @@ const zhMessages: I18nMessages = {
     pendingSave: "待保存",
     audioPlaceholder: "保存一段录音后可在这里试听",
     save: "保存",
-    saving: "保存中"
+    saving: "保存中",
   },
   status: {
     saved: "已保存",
     deleted: "已删除",
-    newRecordingPending: "新录音待保存"
+    newRecordingPending: "新录音待保存",
   },
   account: {
     ariaLabel: "账户",
@@ -435,7 +440,7 @@ const zhMessages: I18nMessages = {
     localMode: "本地模式",
     signedInCloudDisabled: "已登录 · 云同步已停用",
     cloudModeSynced: "云端模式 · 已同步",
-    cloudModePendingUploads: (count) => `云端模式 · ${count} 个录音待上传`
+    cloudModePendingUploads: (count) => `云端模式 · ${count} 个录音待上传`,
   },
   cloudMessages: {
     signedInEnablingCloud: "已登录，正在开启云同步",
@@ -452,7 +457,7 @@ const zhMessages: I18nMessages = {
     diagnosticsRefreshed: "诊断已刷新",
     diagnosticsSubmitUnavailable: "诊断上报不可用",
     diagnosticsSubmitted: "诊断已上报",
-    diagnosticsSkipped: "OpenObserve 未配置，诊断未上报"
+    diagnosticsSkipped: "OpenObserve 未配置，诊断未上报",
   },
   auth: {
     cloudSyncAccount: "云同步账号",
@@ -468,7 +473,7 @@ const zhMessages: I18nMessages = {
     switchToSignUp: "改为注册",
     switchToSignIn: "已有账号登录",
     submitting: "提交中",
-    close: "关闭"
+    close: "关闭",
   },
   monitor: {
     eyebrow: "云同步诊断",
@@ -485,14 +490,14 @@ const zhMessages: I18nMessages = {
       ok: "healthy",
       degraded: "degraded",
       down: "down",
-      unknown: "unknown"
-    }
+      unknown: "unknown",
+    },
   },
   wordRow: {
     play: (word) => `播放 ${word}`,
     noRecording: "未录音",
     noNote: "无备注",
-    untagged: "未分类"
+    untagged: "未分类",
   },
   recorder: {
     unsupported: "当前环境不支持录音",
@@ -503,7 +508,7 @@ const zhMessages: I18nMessages = {
     record: "录音",
     discard: "丢弃",
     inputLevel: "输入音量",
-    microphonePermissionDenied: "麦克风权限被拒绝"
+    microphonePermissionDenied: "麦克风权限被拒绝",
   },
   errors: {
     firestoreOffline: "当前无法连接 Firebase，请检查网络后重试",
@@ -515,16 +520,18 @@ const zhMessages: I18nMessages = {
     authTooManyRequests: "尝试次数过多，请稍后再试",
     authNetworkFailed: "网络连接失败，请稍后重试",
     authRequiresRecentLogin: "请重新登录后再操作",
-    cloudActivationUnavailable: "已登录，但暂时无法开启云同步。请确认 Firebase 项目已创建 Firestore 默认数据库，并已部署 Firestore/Storage 规则。",
-    cloudActivationPermission: "已登录，但云同步权限被拒绝。请确认 Firestore/Storage 规则已部署到当前 Firebase 项目。",
+    cloudActivationUnavailable:
+      "已登录，但暂时无法开启云同步。请确认 Firebase 项目已创建 Firestore 默认数据库，并已部署 Firestore/Storage 规则。",
+    cloudActivationPermission:
+      "已登录，但云同步权限被拒绝。请确认 Firestore/Storage 规则已部署到当前 Firebase 项目。",
     cloudActivationGeneric: (message) => `已登录，但暂时无法开启云同步：${message}`,
-    messageOverrides: {}
-  }
+    messageOverrides: {},
+  },
 };
 
 export const messages: Record<Locale, I18nMessages> = {
   en: enMessages,
-  zh: zhMessages
+  zh: zhMessages,
 };
 
 export function isLocale(value: unknown): value is Locale {

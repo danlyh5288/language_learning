@@ -1,6 +1,13 @@
 import type { TagRecord, WordRecord } from "./types";
 
-export const TAG_COLORS = ["#2563eb", "#059669", "#7c3aed", "#d97706", "#dc2626", "#0891b2"] as const;
+export const TAG_COLORS = [
+  "#2563eb",
+  "#059669",
+  "#7c3aed",
+  "#d97706",
+  "#dc2626",
+  "#0891b2",
+] as const;
 
 export type FirebaseTimestampLike = {
   toDate?: () => Date;
@@ -74,11 +81,18 @@ export function cloudSyncEntitlementPath(uid: string): string {
   return `${userPath(uid)}/entitlements/cloudSync`;
 }
 
-export function recordingStoragePath(uid: string, wordId: string, recordingId: string, extension: string): string {
+export function recordingStoragePath(
+  uid: string,
+  wordId: string,
+  recordingId: string,
+  extension: string,
+): string {
   return `recordings/${uid}/${wordId}/${recordingId}.${extension}`;
 }
 
-export function normalizeCloudDate(value: string | FirebaseTimestampLike | null | undefined): string | null {
+export function normalizeCloudDate(
+  value: string | FirebaseTimestampLike | null | undefined,
+): string | null {
   if (!value) {
     return null;
   }
@@ -89,18 +103,25 @@ export function normalizeCloudDate(value: string | FirebaseTimestampLike | null 
     return value.toDate().toISOString();
   }
   if (typeof value.seconds === "number") {
-    return new Date(value.seconds * 1000 + Math.round((value.nanoseconds ?? 0) / 1_000_000)).toISOString();
+    return new Date(
+      value.seconds * 1000 + Math.round((value.nanoseconds ?? 0) / 1_000_000),
+    ).toISOString();
   }
   return null;
 }
 
-export function cloudTagToRecord(id: string, data: CloudTagDocument, wordCount: number, hasPendingWrites = false): TagRecord {
+export function cloudTagToRecord(
+  id: string,
+  data: CloudTagDocument,
+  wordCount: number,
+  hasPendingWrites = false,
+): TagRecord {
   return {
     id,
     name: data.name,
     color: data.color,
     wordCount,
-    hasPendingWrites
+    hasPendingWrites,
   };
 }
 
@@ -108,7 +129,7 @@ export function cloudWordToRecord(
   id: string,
   data: CloudWordDocument,
   tag: TagRecord | null,
-  hasPendingWrites = false
+  hasPendingWrites = false,
 ): WordRecord {
   const createdAt = normalizeCloudDate(data.createdAt) ?? new Date(0).toISOString();
   const updatedAt = normalizeCloudDate(data.updatedAt) ?? createdAt;
@@ -125,7 +146,7 @@ export function cloudWordToRecord(
     updatedAt,
     syncSource: "cloud",
     hasPendingWrites,
-    recordingUploadStatus: data.recording?.storagePath ? "uploaded" : undefined
+    recordingUploadStatus: data.recording?.storagePath ? "uploaded" : undefined,
   };
 }
 

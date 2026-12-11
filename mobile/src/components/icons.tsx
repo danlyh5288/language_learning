@@ -9,12 +9,12 @@ export type IconProps = {
 const strokeProps = {
   strokeLinecap: "round" as const,
   strokeLinejoin: "round" as const,
-  strokeWidth: 2
+  strokeWidth: 2,
 };
 
 const outlineProps = {
   ...strokeProps,
-  fill: "none"
+  fill: "none",
 };
 
 export function AlertCircle({ size = 24, color = "currentColor" }: IconProps) {
@@ -38,7 +38,11 @@ export function Check({ size = 24, color = "currentColor" }: IconProps) {
 export function Cloud({ size = 24, color = "currentColor" }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path d="M17.5 19H8a6 6 0 1 1 5.5-8.4A4.5 4.5 0 1 1 17.5 19Z" stroke={color} {...outlineProps} />
+      <Path
+        d="M17.5 19H8a6 6 0 1 1 5.5-8.4A4.5 4.5 0 1 1 17.5 19Z"
+        stroke={color}
+        {...outlineProps}
+      />
     </Svg>
   );
 }
@@ -152,7 +156,11 @@ export function Square({ size = 24, color = "currentColor", fill = "none" }: Ico
 export function Tag({ size = 24, color = "currentColor" }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V4h9l8.6 8.6a2 2 0 0 1 0 2.8Z" stroke={color} {...outlineProps} />
+      <Path
+        d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V4h9l8.6 8.6a2 2 0 0 1 0 2.8Z"
+        stroke={color}
+        {...outlineProps}
+      />
       <Circle cx="7.5" cy="7.5" r="1.5" stroke={color} {...outlineProps} />
     </Svg>
   );

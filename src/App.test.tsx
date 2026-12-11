@@ -30,7 +30,12 @@ describe("Pronunciation vault MVP", () => {
     await user.type(screen.getByPlaceholderText("e.g. hello"), "谢谢");
     await user.type(screen.getByPlaceholderText("e.g. Lesson 1"), "问候");
     await user.click(screen.getByRole("button", { name: "Create tag" }));
-    await user.type(screen.getByPlaceholderText("Record teacher tips, tone values, similar sounds, or common mistakes"), "第二个字轻短，尾音不要上扬。");
+    await user.type(
+      screen.getByPlaceholderText(
+        "Record teacher tips, tone values, similar sounds, or common mistakes",
+      ),
+      "第二个字轻短，尾音不要上扬。",
+    );
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(await screen.findByText("Saved")).toBeInTheDocument();
@@ -114,7 +119,9 @@ function mockBrowserRecording(durationMs: number): () => void {
     stop() {
       this.state = "inactive";
       vi.spyOn(performance, "now").mockReturnValue(startedAt + durationMs);
-      this.dispatchEvent(new BlobEvent("dataavailable", { data: new Blob(["audio"], { type: this.mimeType }) }));
+      this.dispatchEvent(
+        new BlobEvent("dataavailable", { data: new Blob(["audio"], { type: this.mimeType }) }),
+      );
       this.dispatchEvent(new Event("stop"));
     }
   }
@@ -127,14 +134,17 @@ function mockBrowserRecording(durationMs: number): () => void {
     createAnalyser() {
       return {
         fftSize: 1024,
-        getByteTimeDomainData: (samples: Uint8Array) => samples.fill(128)
+        getByteTimeDomainData: (samples: Uint8Array) => samples.fill(128),
       };
     }
 
     close = vi.fn();
   }
 
-  vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
+  vi.stubGlobal(
+    "requestAnimationFrame",
+    vi.fn(() => 1),
+  );
   vi.stubGlobal("cancelAnimationFrame", vi.fn());
   vi.stubGlobal("MediaRecorder", FakeMediaRecorder);
   vi.stubGlobal("AudioContext", FakeAudioContext);
@@ -142,9 +152,9 @@ function mockBrowserRecording(durationMs: number): () => void {
     configurable: true,
     value: {
       getUserMedia: vi.fn(async () => ({
-        getTracks: () => [{ stop: vi.fn() }]
-      }))
-    }
+        getTracks: () => [{ stop: vi.fn() }],
+      })),
+    },
   });
 
   return () => {

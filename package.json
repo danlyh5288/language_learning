@@ -1,18 +1,14 @@
 {
   "name": "pronunciation-vault",
   "version": "0.1.8",
-  "description": "Local pronunciation vocabulary tool for language learning.",
-  "main": "dist-electron/electron/main.js",
-  "author": "danlyh5288",
   "private": true,
+  "description": "Local pronunciation vocabulary tool for language learning.",
+  "author": "danlyh5288",
   "workspaces": [
     "mobile",
     "functions"
   ],
-  "overrides": {
-    "js-yaml": "^4.2.0",
-    "uuid": "^11.1.1"
-  },
+  "main": "dist-electron/electron/main.js",
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "dev:renderer": "vite --host 127.0.0.1",
@@ -29,7 +25,43 @@
     "test:firebase:rules": "firebase emulators:exec --only firestore,storage \"vitest --run --config firebase/vitest.config.ts\"",
     "test": "vitest",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.node.json --noEmit",
-    "version:bump": "node scripts/bump-version.mjs $npm_config_release"
+    "version:bump": "node scripts/bump-version.mjs $npm_config_release",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "prepare": "husky"
+  },
+  "dependencies": {
+    "@radix-ui/react-dialog": "^1.1.17",
+    "@radix-ui/react-dropdown-menu": "^2.1.18",
+    "@radix-ui/react-select": "^2.3.1",
+    "firebase": "^12.15.0",
+    "lucide-react": "^0.468.0",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "sql.js": "^1.13.0"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.1",
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.2",
+    "@testing-library/user-event": "^14.6.1",
+    "@types/node": "^22.10.5",
+    "@types/react": "^19.0.2",
+    "@types/react-dom": "^19.0.2",
+    "@types/sql.js": "^1.4.9",
+    "@vitejs/plugin-react": "^6.0.2",
+    "electron": "^42.4.0",
+    "electron-builder": "^26.15.3",
+    "husky": "^9.1.7",
+    "jsdom": "^29.1.1",
+    "oxfmt": "^0.82.0",
+    "typescript": "^5.7.2",
+    "vite": "^8.0.16",
+    "vitest": "^4.1.9"
+  },
+  "overrides": {
+    "js-yaml": "^4.2.0",
+    "uuid": "^11.1.1"
   },
   "build": {
     "appId": "com.local.pronunciationvault",
@@ -72,32 +104,5 @@
         "height": 360
       }
     }
-  },
-  "dependencies": {
-    "@radix-ui/react-dialog": "^1.1.17",
-    "@radix-ui/react-dropdown-menu": "^2.1.18",
-    "@radix-ui/react-select": "^2.3.1",
-    "firebase": "^12.15.0",
-    "lucide-react": "^0.468.0",
-    "react": "19.2.3",
-    "react-dom": "19.2.3",
-    "sql.js": "^1.13.0"
-  },
-  "devDependencies": {
-    "@firebase/rules-unit-testing": "^5.0.1",
-    "@testing-library/jest-dom": "^6.9.1",
-    "@testing-library/react": "^16.3.2",
-    "@testing-library/user-event": "^14.6.1",
-    "@types/node": "^22.10.5",
-    "@types/react": "^19.0.2",
-    "@types/react-dom": "^19.0.2",
-    "@types/sql.js": "^1.4.9",
-    "@vitejs/plugin-react": "^6.0.2",
-    "electron": "^42.4.0",
-    "electron-builder": "^26.15.3",
-    "jsdom": "^29.1.1",
-    "typescript": "^5.7.2",
-    "vite": "^8.0.16",
-    "vitest": "^4.1.9"
   }
 }

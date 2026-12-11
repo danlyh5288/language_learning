@@ -4,7 +4,7 @@ import {
   RecordingPresets,
   setAudioModeAsync,
   useAudioRecorder,
-  useAudioRecorderState
+  useAudioRecorderState,
 } from "expo-audio";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
@@ -20,8 +20,16 @@ type AudioRecorderPanelProps = {
   onDiscard: () => void;
 };
 
-export function AudioRecorderPanel({ word, pendingRecording, onPreview, onDiscard }: AudioRecorderPanelProps) {
-  const audioRecorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, directory: "document" });
+export function AudioRecorderPanel({
+  word,
+  pendingRecording,
+  onPreview,
+  onDiscard,
+}: AudioRecorderPanelProps) {
+  const audioRecorder = useAudioRecorder({
+    ...RecordingPresets.HIGH_QUALITY,
+    directory: "document",
+  });
   const recorderState = useAudioRecorderState(audioRecorder);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [status, setStatus] = useState<"idle" | "recording" | "processing">("idle");
@@ -85,7 +93,7 @@ export function AudioRecorderPanel({ word, pendingRecording, onPreview, onDiscar
 
       await setAudioModeAsync({
         playsInSilentMode: true,
-        allowsRecording: true
+        allowsRecording: true,
       });
       await audioRecorder.prepareToRecordAsync();
       startedAtRef.current = Date.now();
@@ -117,7 +125,7 @@ export function AudioRecorderPanel({ word, pendingRecording, onPreview, onDiscar
       onPreview({
         uri,
         durationMs,
-        mimeType: "audio/m4a"
+        mimeType: "audio/m4a",
       });
       setElapsedMs(durationMs);
     } catch (caught) {
@@ -169,10 +177,16 @@ export function AudioRecorderPanel({ word, pendingRecording, onPreview, onDiscar
             onPress={() => void stopRecording()}
           >
             <Square size={16} color="#ffffff" fill="#ffffff" />
-            <Text style={[styles.primaryButtonText, { fontSize: 14 }]}>{status === "processing" ? "处理中" : "停止"}</Text>
+            <Text style={[styles.primaryButtonText, { fontSize: 14 }]}>
+              {status === "processing" ? "处理中" : "停止"}
+            </Text>
           </Pressable>
         ) : (
-          <Pressable accessibilityRole="button" style={styles.secondaryButton} onPress={() => void startRecording()}>
+          <Pressable
+            accessibilityRole="button"
+            style={styles.secondaryButton}
+            onPress={() => void startRecording()}
+          >
             <Mic size={17} color={colors.primaryStrong} />
             <Text style={styles.secondaryButtonText}>{hasRecording ? "重新录音" : "录音"}</Text>
           </Pressable>
@@ -185,7 +199,9 @@ export function AudioRecorderPanel({ word, pendingRecording, onPreview, onDiscar
           </Pressable>
         ) : null}
 
-        <Text style={styles.timer}>{formatDuration(status === "recording" ? elapsedMs : displayDuration)}</Text>
+        <Text style={styles.timer}>
+          {formatDuration(status === "recording" ? elapsedMs : displayDuration)}
+        </Text>
       </View>
 
       <View accessibilityLabel="输入音量" style={styles.meter}>
@@ -194,8 +210,8 @@ export function AudioRecorderPanel({ word, pendingRecording, onPreview, onDiscar
             key={index}
             style={[
               styles.meterBar,
-              { height: 8 + ((index % 4) * 4) },
-              status === "recording" && index < activeBars ? styles.meterBarActive : null
+              { height: 8 + (index % 4) * 4 },
+              status === "recording" && index < activeBars ? styles.meterBarActive : null,
             ]}
           />
         ))}
