@@ -27,6 +27,7 @@ This is a local-first Electron app for pronunciation vocabulary study. Preserve 
 Run these before publishing changes:
 
 ```bash
+npm run format:check
 npm run typecheck
 npm test -- --run
 npm run build
