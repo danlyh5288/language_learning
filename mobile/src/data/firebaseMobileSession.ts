@@ -1,4 +1,10 @@
-import auth from "@react-native-firebase/auth";
+import {
+  createUserWithEmailAndPassword,
+  getAuth,
+  sendEmailVerification,
+  signInWithEmailAndPassword,
+  signOut,
+} from "@react-native-firebase/auth";
 import type { AuthInput, AuthState, CloudSyncStatus, CloudUser } from "../../../shared/types";
 import { countQueued } from "./cloudRecordingQueue";
 import type { VocabDatabase } from "./types";
@@ -14,7 +20,7 @@ export function requireMobileUid(user: { uid: string } | null): string {
 }
 
 export class FirebaseMobileSession {
-  private readonly auth = auth();
+  private readonly auth = getAuth();
   constructor(private readonly queueDb: VocabDatabase) {}
 
   getCurrentUser = (): CloudUser | null => mapMobileUser(this.auth.currentUser);
@@ -22,29 +28,30 @@ export class FirebaseMobileSession {
   async signIn(input: AuthInput): Promise<AuthState> {
     return {
       user: mapMobileUser(
-        (await this.auth.signInWithEmailAndPassword(input.email.trim(), input.password)).user,
+        (await signInWithEmailAndPassword(this.auth, input.email.trim(), input.password)).user,
       ),
     };
   }
 
   async signUp(input: AuthInput): Promise<AuthState> {
-    const { user } = await this.auth.createUserWithEmailAndPassword(
+    const { user } = await createUserWithEmailAndPassword(
+      this.auth,
       input.email.trim(),
       input.password,
     );
-    await user.sendEmailVerification().catch(() => undefined);
+    await sendEmailVerification(user).catch(() => undefined);
     return { user: mapMobileUser(user) };
   }
 
   async sendVerificationEmail(): Promise<AuthState> {
     const user = this.auth.currentUser;
     if (!user) throw new Error("请先登录后再发送验证邮件");
-    await user.sendEmailVerification();
+    await sendEmailVerification(user);
     return { user: mapMobileUser(user) };
   }
 
   async signOut(): Promise<AuthState> {
-    await this.auth.signOut();
+    await signOut(this.auth);
     return { user: null };
   }
 
