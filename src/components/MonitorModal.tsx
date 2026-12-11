@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { MonitorSnapshot } from "../../shared/types";
 import { summarizeHealthStatus } from "../../shared/vocabulary";
 import { api } from "../api";
-import type { I18nMessages, Locale } from "../i18n";
+import { useAppStore, useAppStoreApi } from "../store";
 import { formatAppError } from "../utils/errors";
 import { CloudFeedback } from "./CloudFeedback";
 import { ModalShell } from "./ModalShell";
@@ -17,13 +17,17 @@ const SERVICE_LABELS: Record<string, string> = {
   recordingQueue: "Recording queue",
 };
 
-type MonitorModalProps = {
-  i18n: I18nMessages;
-  locale: Locale;
-  onClose: () => void;
-};
+export function MonitorModal() {
+  const isOpen = useAppStore((s) => s.isMonitorOpen);
+  return isOpen ? <MonitorModalContent /> : null;
+}
 
-export function MonitorModal({ i18n, locale, onClose }: MonitorModalProps) {
+function MonitorModalContent() {
+  const store = useAppStoreApi();
+  const i18n = useAppStore((s) => s.i18n);
+  const locale = useAppStore((s) => s.locale);
+  const closeMonitorModal = useAppStore((s) => s.closeMonitorModal);
+
   const [snapshot, setSnapshot] = useState<MonitorSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -41,21 +45,21 @@ export function MonitorModal({ i18n, locale, onClose }: MonitorModalProps) {
       try {
         await action(api.monitor);
       } catch (caught) {
-        setError(formatAppError(caught, i18n));
+        setError(formatAppError(caught, store.getState().i18n));
       } finally {
         setBusy(false);
       }
     },
-    [i18n],
+    [store],
   );
 
   const refresh = useCallback(
     () =>
-      run(i18n.cloudMessages.diagnosticsUnavailable, async (monitor) => {
+      run(store.getState().i18n.cloudMessages.diagnosticsUnavailable, async (monitor) => {
         setSnapshot(await monitor.getSnapshot());
-        setMessage(i18n.cloudMessages.diagnosticsRefreshed);
+        setMessage(store.getState().i18n.cloudMessages.diagnosticsRefreshed);
       }),
-    [i18n, run],
+    [run, store],
   );
 
   useEffect(() => {
@@ -73,7 +77,7 @@ export function MonitorModal({ i18n, locale, onClose }: MonitorModalProps) {
       title={i18n.monitor.title}
       closeLabel={i18n.monitor.close}
       busy={busy}
-      onClose={onClose}
+      onClose={closeMonitorModal}
     >
       <Dialog.Description className="sr-only">{i18n.monitor.empty}</Dialog.Description>
       <div className="monitor-summary">

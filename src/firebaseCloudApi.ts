@@ -19,6 +19,7 @@ import { getDownloadURL, ref } from "firebase/storage";
 import {
   buildCloudVocabulary,
   cloudTagToRecord,
+  cloudWordToRecord,
   createCoalescedSubscription,
   extensionForMimeType,
   recordingStoragePath,
@@ -251,17 +252,9 @@ class FirebaseCloudApi {
       listQueued(uid),
     ]);
     const queuedByWord = new Map(queued.map((item) => [item.wordId, item]));
-    return buildCloudVocabulary(tagSnap.docs, wordSnap.docs, (word) => {
-      const queuedItem = queuedByWord.get(word.id);
-      return queuedItem
-        ? {
-            ...word,
-            hasRecording: true,
-            audioDurationMs: queuedItem.durationMs,
-            recordingUploadStatus: queuedItem.error ? "failed" : "queued",
-          }
-        : word;
-    });
+    return buildCloudVocabulary(tagSnap.docs, wordSnap.docs, (word) =>
+      decorateWithQueuedUpload(word, queuedByWord.get(word.id) ?? null),
+    );
   }
 
   listTags = async (): Promise<TagRecord[]> => (await this.loadVocabulary()).tags;
@@ -273,15 +266,26 @@ class FirebaseCloudApi {
     const uid = requireUid(auth.currentUser);
     const normalized = name.trim();
     if (!normalized) throw new Error("标签名称不能为空");
-    const tags = await this.listTags();
-    const existing = tags.find((tag) => tag.name.toLowerCase() === normalized.toLowerCase());
-    if (existing) return existing;
+    const tagSnap = await getDocs(
+      query(collection(db, userTagsPath(uid)), where("deletedAt", "==", null)),
+    );
+    const existingDoc = tagSnap.docs.find(
+      (item) => (item.data() as CloudTagDocument).name.toLowerCase() === normalized.toLowerCase(),
+    );
+    if (existingDoc) {
+      return cloudTagToRecord(
+        existingDoc.id,
+        existingDoc.data() as CloudTagDocument,
+        0,
+        existingDoc.metadata?.hasPendingWrites ?? false,
+      );
+    }
 
     const now = new Date().toISOString();
     const id = createId();
     const tagDoc: CloudTagDocument = {
       name: normalized,
-      color: TAG_COLORS[tags.length % TAG_COLORS.length],
+      color: TAG_COLORS[tagSnap.docs.length % TAG_COLORS.length],
       createdAt: now,
       updatedAt: now,
       deletedAt: null,
@@ -292,9 +296,10 @@ class FirebaseCloudApi {
 
   async createWord(input: WordInput): Promise<WordRecord> {
     const { db, auth } = await getRuntime();
+    const uid = requireUid(auth.currentUser);
     const now = new Date().toISOString();
     const id = createId();
-    await setDoc(doc(db, userWordsPath(requireUid(auth.currentUser)), id), {
+    const wordDoc: CloudWordDocument = {
       text: normalizeWordText(input.text),
       tagId: normalizeTagId(input.tagId),
       toneNote: input.toneNote.trim(),
@@ -302,8 +307,10 @@ class FirebaseCloudApi {
       createdAt: now,
       updatedAt: now,
       deletedAt: null,
-    } satisfies CloudWordDocument);
-    return this.requireWord(id);
+    };
+    await setDoc(doc(db, userWordsPath(uid), id), wordDoc);
+    const tag = await this.readTagRecord(uid, wordDoc.tagId);
+    return cloudWordToRecord(id, wordDoc, tag, true);
   }
 
   async updateWord(id: string, input: WordInput): Promise<WordRecord> {
@@ -369,9 +376,45 @@ class FirebaseCloudApi {
       : null;
   }
 
-  private async requireWord(id: string): Promise<WordRecord> {
-    const word = (await this.listWords()).find((item) => item.id === id);
-    if (!word) throw new Error("词条不存在");
-    return word;
+  private async readTagRecord(uid: string, tagId: string | null): Promise<TagRecord | null> {
+    if (!tagId) return null;
+    const { db } = await getRuntime();
+    const snap = await getDoc(doc(db, userTagsPath(uid), tagId));
+    const data = snap.data() as CloudTagDocument | undefined;
+    if (!data || data.deletedAt) return null;
+    return cloudTagToRecord(snap.id, data, 0, snap.metadata?.hasPendingWrites ?? false);
   }
+
+  private async requireWord(id: string): Promise<WordRecord> {
+    const { db, auth } = await getRuntime();
+    const uid = requireUid(auth.currentUser);
+    const [wordSnap, queuedItem] = await Promise.all([
+      getDoc(doc(db, userWordsPath(uid), id)),
+      getQueuedForWord(uid, id),
+    ]);
+    const data = wordSnap.data() as CloudWordDocument | undefined;
+    if (!data || data.deletedAt) throw new Error("词条不存在");
+    const tag = await this.readTagRecord(uid, data.tagId);
+    const word = cloudWordToRecord(
+      wordSnap.id,
+      data,
+      tag,
+      wordSnap.metadata?.hasPendingWrites ?? false,
+    );
+    return decorateWithQueuedUpload(word, queuedItem);
+  }
+}
+
+function decorateWithQueuedUpload(
+  word: WordRecord,
+  queuedItem: { durationMs: number; error: string | null } | null,
+): WordRecord {
+  return queuedItem
+    ? {
+        ...word,
+        hasRecording: true,
+        audioDurationMs: queuedItem.durationMs,
+        recordingUploadStatus: queuedItem.error ? "failed" : "queued",
+      }
+    : word;
 }

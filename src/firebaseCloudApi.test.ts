@@ -443,6 +443,84 @@ describe("Firebase cloud API", () => {
       }),
     );
   });
+
+  it("creates and updates cloud words without scanning full collections", async () => {
+    localStorage.setItem("pronunciation-vault-cloud-mode", "cloud");
+    firebaseMocks.getDoc.mockImplementation(async (ref: { path: string }) => {
+      if (ref.path === "users/user-1/tags/tag-1") {
+        return {
+          id: "tag-1",
+          data: () => ({
+            name: "日常",
+            color: "#059669",
+            createdAt: "2026-06-24T10:00:00.000Z",
+            updatedAt: "2026-06-24T10:00:00.000Z",
+            deletedAt: null,
+          }),
+          metadata: { hasPendingWrites: false },
+        };
+      }
+      if (ref.path === "users/user-1/words/word-1") {
+        return {
+          id: "word-1",
+          data: () => ({
+            text: "侬好啊",
+            tagId: "tag-1",
+            toneNote: "轻读",
+            recording: null,
+            createdAt: "2026-06-24T10:00:00.000Z",
+            updatedAt: "2026-06-24T10:05:00.000Z",
+            deletedAt: null,
+          }),
+          metadata: { hasPendingWrites: false },
+        };
+      }
+      return { id: "", data: () => undefined, metadata: { hasPendingWrites: false } };
+    });
+
+    const { createFirebaseAwareApi } = await import("./firebaseCloudApi");
+    const api = createFirebaseAwareApi(createLocalApi());
+
+    const created = await api.words.create({
+      text: "侬好",
+      tagId: "tag-1",
+      toneNote: "开口轻一点",
+    });
+    expect(created).toMatchObject({
+      text: "侬好",
+      tagId: "tag-1",
+      tagName: "日常",
+      tagColor: "#059669",
+      syncSource: "cloud",
+    });
+    expect(firebaseMocks.getDocs).not.toHaveBeenCalled();
+
+    const updated = await api.words.update("word-1", {
+      text: "侬好啊",
+      tagId: "tag-1",
+      toneNote: "轻读",
+    });
+    expect(updated).toMatchObject({
+      id: "word-1",
+      text: "侬好啊",
+      tagName: "日常",
+    });
+    expect(firebaseMocks.getDocs).not.toHaveBeenCalled();
+  });
+
+  it("creates a cloud tag by querying only the tags collection", async () => {
+    localStorage.setItem("pronunciation-vault-cloud-mode", "cloud");
+    const { createFirebaseAwareApi } = await import("./firebaseCloudApi");
+    const api = createFirebaseAwareApi(createLocalApi());
+
+    const tag = await api.tags.create("第一课");
+
+    expect(tag).toMatchObject({ name: "第一课", wordCount: 0 });
+    expect(firebaseMocks.getDocs).toHaveBeenCalledTimes(1);
+    expect(firebaseMocks.getDocs).toHaveBeenCalledWith(
+      expect.objectContaining({ collectionRef: { path: "users/user-1/tags" } }),
+    );
+  });
 });
 
 function createLocalApi(

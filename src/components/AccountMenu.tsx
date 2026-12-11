@@ -11,36 +11,22 @@ import {
   RefreshCw,
   UserRound,
 } from "lucide-react";
-import type { CloudSyncStatus } from "../../shared/types";
-import type { AuthMode, CloudAction } from "../hooks/useCloudSync";
-import type { I18nMessages, Locale } from "../i18n";
+import type { Locale } from "../i18n";
+import { useAppStore } from "../store";
 import { CloudFeedback } from "./CloudFeedback";
 
-type AccountMenuProps = {
-  i18n: I18nMessages;
-  locale: Locale;
-  status: CloudSyncStatus | null;
-  busy: boolean;
-  message: string | null;
-  error: string | null;
-  onLocaleChange: (locale: Locale) => void;
-  onOpenAuth: (mode: AuthMode) => void;
-  onOpenMonitor: () => void;
-  onAction: (action: CloudAction) => void;
-};
+export function AccountMenu() {
+  const i18n = useAppStore((s) => s.i18n);
+  const locale = useAppStore((s) => s.locale);
+  const status = useAppStore((s) => s.cloudStatus);
+  const busy = useAppStore((s) => s.isCloudBusy);
+  const message = useAppStore((s) => s.cloudMessage);
+  const error = useAppStore((s) => (s.authMode ? null : s.cloudError));
+  const setLocale = useAppStore((s) => s.setLocale);
+  const openAuthModal = useAppStore((s) => s.openAuthModal);
+  const openMonitorModal = useAppStore((s) => s.openMonitorModal);
+  const handleCloudAction = useAppStore((s) => s.handleCloudAction);
 
-export function AccountMenu({
-  i18n,
-  locale,
-  status,
-  busy,
-  message,
-  error,
-  onLocaleChange,
-  onOpenAuth,
-  onOpenMonitor,
-  onAction,
-}: AccountMenuProps) {
   const signedIn = Boolean(status?.user);
   const emailVerified = status?.user?.emailVerified ?? false;
   const accountLabel = signedIn
@@ -98,7 +84,7 @@ export function AccountMenu({
                 <DropdownMenu.Item
                   className="account-menu-item"
                   disabled={busy}
-                  onSelect={() => onOpenAuth("signIn")}
+                  onSelect={() => openAuthModal("signIn")}
                 >
                   <LogIn size={15} />
                   <span>{i18n.account.signIn}</span>
@@ -106,7 +92,7 @@ export function AccountMenu({
                 <DropdownMenu.Item
                   className="account-menu-item"
                   disabled={busy}
-                  onSelect={() => onOpenAuth("signUp")}
+                  onSelect={() => openAuthModal("signUp")}
                 >
                   <Plus size={15} />
                   <span>{i18n.account.signUp}</span>
@@ -121,7 +107,7 @@ export function AccountMenu({
             </DropdownMenu.Label>
             <DropdownMenu.RadioGroup
               value={locale}
-              onValueChange={(value) => onLocaleChange(value as Locale)}
+              onValueChange={(value) => setLocale(value as Locale)}
             >
               {(
                 [
@@ -150,7 +136,7 @@ export function AccountMenu({
                 <DropdownMenu.Item
                   className="account-menu-item"
                   disabled={busy}
-                  onSelect={() => onAction(status?.isEnabled ? "disable" : "enable")}
+                  onSelect={() => handleCloudAction(status?.isEnabled ? "disable" : "enable")}
                 >
                   <Cloud size={15} />
                   <span>{status?.isEnabled ? i18n.account.disable : i18n.account.enable}</span>
@@ -159,7 +145,7 @@ export function AccountMenu({
                   <DropdownMenu.Item
                     className="account-menu-item"
                     disabled={busy}
-                    onSelect={() => onAction("verify")}
+                    onSelect={() => handleCloudAction("verify")}
                   >
                     <RefreshCw size={15} />
                     <span>{i18n.account.resendVerification}</span>
@@ -168,7 +154,7 @@ export function AccountMenu({
                 <DropdownMenu.Item
                   className="account-menu-item"
                   disabled={busy}
-                  onSelect={() => onAction("refresh")}
+                  onSelect={() => handleCloudAction("refresh")}
                 >
                   <RefreshCw size={15} />
                   <span>{i18n.account.refreshCloudSync}</span>
@@ -176,7 +162,7 @@ export function AccountMenu({
                 <DropdownMenu.Item
                   className="account-menu-item"
                   disabled={busy}
-                  onSelect={onOpenMonitor}
+                  onSelect={openMonitorModal}
                 >
                   <Activity size={15} />
                   <span>{i18n.account.diagnostics}</span>
@@ -185,7 +171,7 @@ export function AccountMenu({
                 <DropdownMenu.Item
                   className="account-menu-item danger"
                   disabled={busy}
-                  onSelect={() => onAction("signOut")}
+                  onSelect={() => handleCloudAction("signOut")}
                 >
                   <LogOut size={15} />
                   <span>{i18n.account.signOutShort}</span>
