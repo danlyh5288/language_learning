@@ -1,0 +1,13 @@
+# Format the codebase with oxfmt before every push.
+# If anything needs formatting, fix it and stop the push so the changes can be committed first.
+unformatted=$(npx --no-install oxfmt --list-different || true)
+if [ -z "$unformatted" ]; then
+  exit 0
+fi
+
+npx --no-install oxfmt
+echo "oxfmt formatted these files:"
+echo "$unformatted"
+echo ""
+echo "Push stopped: commit the formatted files, then push again."
+exit 1
