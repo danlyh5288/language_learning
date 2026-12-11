@@ -34,8 +34,9 @@ import {
   type FirebaseStorage,
 } from "firebase/storage";
 import {
+  buildCloudVocabulary,
   cloudTagToRecord,
-  cloudWordToRecord,
+  createCoalescedSubscription,
   extensionForMimeType,
   recordingStoragePath,
   TAG_COLORS,
@@ -46,35 +47,42 @@ import {
   type CloudTagDocument,
   type CloudWordDocument,
 } from "../shared/firebaseSchema";
-import {
-  type AuthInput,
-  type AuthState,
-  type CloudSyncChangeListener,
-  type CloudSyncStatus,
-  type CloudSyncUnsubscribe,
-  type CloudUser,
-  type HealthCheckResult,
-  type HealthService,
-  type HealthStatus,
-  type MonitorSnapshot,
-  type MonitorSubmitResult,
-  type RecordingSaveInput,
-  type TagRecord,
-  type VocabApi,
-  type VocabularyLibrary,
-  type WordInput,
-  type WordListFilters,
-  type WordRecord,
+import type {
+  AuthInput,
+  AuthState,
+  CloudSyncChangeListener,
+  CloudSyncStatus,
+  CloudSyncUnsubscribe,
+  CloudUser,
+  HealthCheckResult,
+  HealthService,
+  HealthStatus,
+  MonitorSnapshot,
+  MonitorSubmitResult,
+  RecordingSaveInput,
+  TagRecord,
+  VocabApi,
+  VocabularyLibrary,
+  WordInput,
+  WordListFilters,
+  WordRecord,
 } from "../shared/types";
+import {
+  createId,
+  errorCode,
+  errorMessage,
+  filterWords,
+  normalizeTagId,
+  normalizeWordText,
+} from "../shared/vocabulary";
 import { getFirebaseWebConfig } from "./firebaseConfig";
-import { filterWords } from "../shared/vocabulary";
 
 const CLOUD_MODE_KEY = "pronunciation-vault-cloud-mode";
 const QUEUE_DB_NAME = "pronunciation-vault-cloud-recordings";
-const QUEUE_STORE_NAME = "recordingUploads";
-const MAX_AUTH_SESSION_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+const QUEUE_STORE = "recordingUploads";
+const MAX_AUTH_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
-type QueuedRecordingUpload = {
+type QueuedUpload = {
   id: string;
   wordId: string;
   blob: Blob;
@@ -85,8 +93,8 @@ type QueuedRecordingUpload = {
   updatedAt: string;
   error: string | null;
 };
-
-type FirebaseRuntime = {
+type StoredUpload = QueuedUpload & { uid: string };
+type Runtime = {
   app: FirebaseApp;
   auth: Auth;
   db: Firestore;
@@ -94,190 +102,172 @@ type FirebaseRuntime = {
   functionsBaseUrl: string;
 };
 
-type HealthCheckOutcome = {
-  status: HealthStatus;
-  message: string;
-  errorCode?: string | null;
-};
-
-let runtimePromise: Promise<FirebaseRuntime> | null = null;
+let runtimePromise: Promise<Runtime> | null = null;
 let authPersistencePromise: Promise<void> | null = null;
 const previewUrls = new Map<string, string>();
 
 export function createFirebaseAwareApi(localApi: VocabApi): VocabApi {
-  const cloud = new FirebaseCloudApi(localApi);
+  const c = new FirebaseCloudApi(localApi);
+  const route = <T>(cloudFn: () => Promise<T>, localFn: () => Promise<T>) =>
+    c.withCloudData(cloudFn, localFn);
 
   return {
     vocabulary: {
       load: () =>
-        cloud.withCloudData(
-          () => cloud.loadVocabulary(),
+        route(
+          () => c.loadVocabulary(),
           () => localApi.vocabulary.load(),
         ),
     },
     words: {
-      list: (filters?: WordListFilters) =>
-        cloud.withCloudData(
-          () => cloud.listWords(filters),
-          () => localApi.words.list(filters),
+      list: (f?: WordListFilters) =>
+        route(
+          () => c.listWords(f),
+          () => localApi.words.list(f),
         ),
-      create: (input: WordInput) =>
-        cloud.withCloudData(
-          () => cloud.createWord(input),
-          () => localApi.words.create(input),
+      create: (i: WordInput) =>
+        route(
+          () => c.createWord(i),
+          () => localApi.words.create(i),
         ),
-      update: (id: string, input: WordInput) =>
-        cloud.withCloudData(
-          () => cloud.updateWord(id, input),
-          () => localApi.words.update(id, input),
+      update: (id: string, i: WordInput) =>
+        route(
+          () => c.updateWord(id, i),
+          () => localApi.words.update(id, i),
         ),
       delete: (id: string) =>
-        cloud.withCloudData(
-          () => cloud.deleteWord(id),
+        route(
+          () => c.deleteWord(id),
           () => localApi.words.delete(id),
         ),
     },
     tags: {
       list: () =>
-        cloud.withCloudData(
-          () => cloud.listTags(),
+        route(
+          () => c.listTags(),
           () => localApi.tags.list(),
         ),
       create: (name: string) =>
-        cloud.withCloudData(
-          () => cloud.createTag(name),
+        route(
+          () => c.createTag(name),
           () => localApi.tags.create(name),
         ),
     },
     recordings: {
-      saveForWord: (input: RecordingSaveInput) =>
-        cloud.withCloudData(
-          () => cloud.saveRecording(input),
-          () => localApi.recordings.saveForWord(input),
+      saveForWord: (i: RecordingSaveInput) =>
+        route(
+          () => c.saveRecording(i),
+          () => localApi.recordings.saveForWord(i),
         ),
-      getPlaybackUrl: (wordId: string) =>
-        cloud.withCloudData(
-          () => cloud.getPlaybackUrl(wordId),
-          () => localApi.recordings.getPlaybackUrl(wordId),
+      getPlaybackUrl: (id: string) =>
+        route(
+          () => c.getPlaybackUrl(id),
+          () => localApi.recordings.getPlaybackUrl(id),
         ),
-      readForWord: (wordId: string) =>
-        localApi.recordings.readForWord?.(wordId) ?? Promise.resolve(null),
+      readForWord: (id: string) => localApi.recordings.readForWord?.(id) ?? Promise.resolve(null),
     },
     auth: {
-      getState: () => cloud.getAuthState(),
-      signIn: (input: AuthInput) => cloud.signIn(input),
-      signUp: (input: AuthInput) => cloud.signUp(input),
-      sendVerificationEmail: () => cloud.sendVerificationEmail(),
-      signOut: () => cloud.signOut(),
+      getState: () => c.getAuthState(),
+      signIn: (i: AuthInput) => c.authenticate("signIn", i),
+      signUp: (i: AuthInput) => c.authenticate("signUp", i),
+      sendVerificationEmail: () => c.sendVerificationEmail(),
+      signOut: () => c.signOut(),
     },
     cloudSync: {
-      getStatus: () => cloud.getStatus(),
-      enable: () => cloud.enableCloudSync(),
-      disable: () => cloud.disableCloudSync(),
-      refresh: () => cloud.refresh(),
-      subscribe: (listener: CloudSyncChangeListener) => cloud.subscribe(listener),
+      getStatus: () => c.getStatus(),
+      enable: () => c.enableCloudSync(),
+      disable: () => c.disableCloudSync(),
+      refresh: () => c.refresh(),
+      subscribe: (l: CloudSyncChangeListener) => c.subscribe(l),
     },
     monitor: {
-      getSnapshot: () => cloud.getMonitorSnapshot(),
-      submitSnapshot: (snapshot: MonitorSnapshot) => cloud.submitMonitorSnapshot(snapshot),
+      getSnapshot: () => c.getMonitorSnapshot(),
+      submitSnapshot: (s: MonitorSnapshot) => c.submitMonitorSnapshot(s),
     },
   };
 }
 
 class FirebaseCloudApi {
   constructor(private readonly localApi: VocabApi) {}
-
-  isCloudEnabled(): boolean {
-    return localStorage.getItem(CLOUD_MODE_KEY) === "cloud";
-  }
+  private isCloudEnabled = () => localStorage.getItem(CLOUD_MODE_KEY) === "cloud";
 
   async withCloudData<T>(cloudAction: () => Promise<T>, localAction: () => Promise<T>): Promise<T> {
-    if (!(await this.canUseCloudData())) {
-      return localAction();
-    }
-    return cloudAction();
+    if (!this.isCloudEnabled()) return localAction();
+    if (await getActiveAuthUser((await getRuntime()).auth)) return cloudAction();
+    localStorage.setItem(CLOUD_MODE_KEY, "local");
+    return localAction();
   }
 
-  async getAuthState(): Promise<AuthState> {
-    const { auth } = await getRuntime();
-    return { user: mapUser(await getActiveAuthUser(auth)) };
-  }
+  getAuthState = async (): Promise<AuthState> => ({
+    user: mapUser(await getActiveAuthUser((await getRuntime()).auth)),
+  });
 
-  async signIn(input: AuthInput): Promise<AuthState> {
+  async authenticate(mode: "signIn" | "signUp", input: AuthInput): Promise<AuthState> {
     const { auth } = await getRuntime();
     await ensureAuthPersistence(auth);
-    const credential = await signInWithEmailAndPassword(auth, input.email.trim(), input.password);
+    const fn = mode === "signIn" ? signInWithEmailAndPassword : createUserWithEmailAndPassword;
+    const { user } = await fn(auth, input.email.trim(), input.password);
+    if (mode === "signUp") await sendEmailVerification(user).catch(() => undefined);
     localStorage.setItem(CLOUD_MODE_KEY, "local");
-    return { user: mapUser(credential.user) };
-  }
-
-  async signUp(input: AuthInput): Promise<AuthState> {
-    const { auth } = await getRuntime();
-    await ensureAuthPersistence(auth);
-    const credential = await createUserWithEmailAndPassword(
-      auth,
-      input.email.trim(),
-      input.password,
-    );
-    await sendEmailVerification(credential.user).catch(() => undefined);
-    localStorage.setItem(CLOUD_MODE_KEY, "local");
-    return { user: mapUser(credential.user) };
+    return { user: mapUser(user) };
   }
 
   async sendVerificationEmail(): Promise<AuthState> {
-    const { auth } = await getRuntime();
-    const user = await getActiveAuthUser(auth);
-    if (!user) {
-      throw new Error("请先登录后再发送验证邮件");
-    }
+    const user = await getActiveAuthUser((await getRuntime()).auth);
+    if (!user) throw new Error("请先登录后再发送验证邮件");
     await sendEmailVerification(user);
     return { user: mapUser(user) };
   }
 
   async signOut(): Promise<AuthState> {
-    const { auth } = await getRuntime();
     localStorage.setItem(CLOUD_MODE_KEY, "local");
-    await firebaseSignOut(auth);
+    await firebaseSignOut((await getRuntime()).auth);
     return { user: null };
   }
 
   async getStatus(): Promise<CloudSyncStatus> {
-    const { auth } = await getRuntime();
-    const user = mapUser(await getActiveAuthUser(auth));
-    const canUseCloud = this.isCloudEnabled() && Boolean(user);
-    if (this.isCloudEnabled() && !canUseCloud) {
-      localStorage.setItem(CLOUD_MODE_KEY, "local");
-    }
+    const user = mapUser(await getActiveAuthUser((await getRuntime()).auth));
+    const isEnabled = this.isCloudEnabled() && Boolean(user);
+    if (this.isCloudEnabled() && !isEnabled) localStorage.setItem(CLOUD_MODE_KEY, "local");
     return {
-      mode: canUseCloud ? "cloud" : "local",
+      mode: isEnabled ? "cloud" : "local",
       user,
       isEntitled: Boolean(user),
-      isEnabled: canUseCloud,
+      isEnabled,
       isOnline: navigator.onLine,
       isSyncing: false,
-      pendingRecordingUploads: user ? await countQueuedRecordings(user.uid) : 0,
+      pendingRecordingUploads: user ? await countQueued(user.uid) : 0,
       lastSyncError: null,
     };
   }
 
   async enableCloudSync(): Promise<CloudSyncStatus> {
-    const { auth } = await getRuntime();
-    const user = await getActiveAuthUser(auth);
-    if (!user) {
-      throw new Error("请先登录后再开启云同步");
+    const user = await getActiveAuthUser((await getRuntime()).auth);
+    if (!user) throw new Error("请先登录后再开启云同步");
+    const { db } = await getRuntime();
+    const userDocRef = doc(db, userPath(user.uid));
+    if (
+      !((await getDoc(userDocRef)).data() as CloudLibraryDocument | undefined)?.libraryInitialized
+    ) {
+      await this.importLocalLibrary(user.uid);
+      await setDoc(
+        userDocRef,
+        { libraryInitialized: true, updatedAt: new Date().toISOString() },
+        { merge: true },
+      );
     }
-    await this.activateCloudSync(user.uid);
+    localStorage.setItem(CLOUD_MODE_KEY, "cloud");
+    await this.processRecordingQueue(user.uid);
     return this.getStatus();
   }
 
-  async disableCloudSync(): Promise<CloudSyncStatus> {
+  disableCloudSync = async (): Promise<CloudSyncStatus> => {
     localStorage.setItem(CLOUD_MODE_KEY, "local");
     return this.getStatus();
-  }
+  };
 
   async refresh(): Promise<CloudSyncStatus> {
-    const { auth } = await getRuntime();
-    const user = await getActiveAuthUser(auth);
+    const user = await getActiveAuthUser((await getRuntime()).auth);
     if (user) {
       await user.reload();
       await this.processRecordingQueue(user.uid);
@@ -288,42 +278,71 @@ class FirebaseCloudApi {
   async getMonitorSnapshot(): Promise<MonitorSnapshot> {
     const checkedAt = new Date().toISOString();
     let uid: string | null = null;
-    let mode = this.isCloudEnabled() ? ("cloud" as const) : ("local" as const);
-    let pendingRecordingUploads = 0;
-    let failedRecordingUploads = 0;
-
-    const authCheck = await timedHealthCheck("auth", async () => {
-      const { auth } = await getRuntime();
-      const user = await getActiveAuthUser(auth);
+    const authCheck = await timedCheck("auth", async () => {
+      const user = await getActiveAuthUser((await getRuntime()).auth);
       uid = user?.uid ?? null;
-      if (!user) {
+      if (!user)
         return {
           status: this.isCloudEnabled() ? "down" : "unknown",
           message: this.isCloudEnabled()
             ? "cloud mode is enabled but no active auth user was found"
             : "no cloud user is signed in",
         };
-      }
       await user.getIdToken(false);
       return { status: "ok", message: "active Firebase auth session" };
     });
 
-    if (uid) {
-      const queued = await listQueuedRecordings(uid).catch(() => []);
-      pendingRecordingUploads = queued.length;
-      failedRecordingUploads = queued.filter((upload) => Boolean(upload.error)).length;
-    }
-
-    if (!uid && mode === "cloud") {
-      mode = "local";
-    }
-
-    const checks = [
+    const queued = uid ? await listQueued(uid).catch(() => []) : [];
+    const pending = queued.length;
+    const failed = queued.filter((u) => Boolean(u.error)).length;
+    const checks: HealthCheckResult[] = [
       authCheck,
-      await this.checkFirestore(uid),
-      await this.checkStorage(uid, pendingRecordingUploads, failedRecordingUploads),
-      await this.checkFunctions(),
-      recordingQueueHealthCheck(pendingRecordingUploads, failedRecordingUploads),
+      await timedCheck("firestore", async () => {
+        if (!uid) return { status: "unknown", message: "Firestore check needs a signed-in user" };
+        const { db } = await getRuntime();
+        await Promise.all([
+          getDocs(
+            query(collection(db, userTagsPath(uid)), where("deletedAt", "==", null), limit(1)),
+          ),
+          getDocs(
+            query(collection(db, userWordsPath(uid)), where("deletedAt", "==", null), limit(1)),
+          ),
+        ]);
+        return { status: "ok", message: "user vocabulary collections are readable" };
+      }),
+      await timedCheck("storage", async () => {
+        if (!uid) return { status: "unknown", message: "Storage check needs a signed-in user" };
+        await getRuntime();
+        if (!navigator.onLine)
+          return {
+            status: "degraded",
+            message: "browser reports offline; recording uploads will stay queued",
+          };
+        if (failed)
+          return {
+            status: "degraded",
+            message: `${failed} recording upload${failed === 1 ? "" : "s"} previously failed`,
+          };
+        if (pending)
+          return {
+            status: "degraded",
+            message: `${pending} recording upload${pending === 1 ? "" : "s"} waiting in the local queue`,
+          };
+        return { status: "ok", message: "Storage SDK is initialized; no queued recording uploads" };
+      }),
+      await timedCheck("functions", async () => {
+        const res = await fetchWithTimeout(
+          `${(await getRuntime()).functionsBaseUrl}/monitorHealth`,
+        );
+        return res.ok
+          ? { status: "ok", message: "monitorHealth responded" }
+          : {
+              status: res.status >= 500 ? "down" : "degraded",
+              message: `monitorHealth returned HTTP ${res.status}`,
+              errorCode: `http-${res.status}`,
+            };
+      }),
+      queueCheck(pending, failed),
     ];
 
     return {
@@ -331,11 +350,11 @@ class FirebaseCloudApi {
       appVersion: import.meta.env.VITE_APP_VERSION?.trim() || "dev",
       platform: window.vocabApi ? "electron" : "web",
       checkedAt,
-      mode,
+      mode: this.isCloudEnabled() && uid ? "cloud" : "local",
       uidHash: uid ? await hashUid(uid) : null,
       isOnline: navigator.onLine,
-      pendingRecordingUploads,
-      failedRecordingUploads,
+      pendingRecordingUploads: pending,
+      failedRecordingUploads: failed,
       checks,
     };
   }
@@ -343,11 +362,8 @@ class FirebaseCloudApi {
   async submitMonitorSnapshot(snapshot: MonitorSnapshot): Promise<MonitorSubmitResult> {
     const { auth, functionsBaseUrl } = await getRuntime();
     const user = await getActiveAuthUser(auth);
-    if (!user) {
-      throw new Error("请先登录后再上报诊断");
-    }
-
-    const response = await fetchWithTimeout(`${functionsBaseUrl}/monitorIngest`, {
+    if (!user) throw new Error("请先登录后再上报诊断");
+    const res = await fetchWithTimeout(`${functionsBaseUrl}/monitorIngest`, {
       method: "POST",
       headers: {
         authorization: `Bearer ${await user.getIdToken(false)}`,
@@ -355,213 +371,62 @@ class FirebaseCloudApi {
       },
       body: JSON.stringify(snapshot),
     });
-    if (!response.ok) {
-      throw new Error(`诊断上报失败：HTTP ${response.status}`);
-    }
-    return response.json().catch(() => ({ accepted: true })) as Promise<MonitorSubmitResult>;
-  }
-
-  private async checkFirestore(uid: string | null): Promise<HealthCheckResult> {
-    return timedHealthCheck("firestore", async () => {
-      if (!uid) {
-        return { status: "unknown", message: "Firestore check needs a signed-in user" };
-      }
-      const { db } = await getRuntime();
-      await Promise.all([
-        getDocs(query(collection(db, userTagsPath(uid)), where("deletedAt", "==", null), limit(1))),
-        getDocs(
-          query(collection(db, userWordsPath(uid)), where("deletedAt", "==", null), limit(1)),
-        ),
-      ]);
-      return { status: "ok", message: "user vocabulary collections are readable" };
-    });
-  }
-
-  private async checkStorage(
-    uid: string | null,
-    pendingRecordingUploads: number,
-    failedRecordingUploads: number,
-  ): Promise<HealthCheckResult> {
-    return timedHealthCheck("storage", async () => {
-      if (!uid) {
-        return { status: "unknown", message: "Storage check needs a signed-in user" };
-      }
-      await getRuntime();
-      if (!navigator.onLine) {
-        return {
-          status: "degraded",
-          message: "browser reports offline; recording uploads will stay queued",
-        };
-      }
-      if (failedRecordingUploads > 0) {
-        return {
-          status: "degraded",
-          message: `${failedRecordingUploads} recording upload${failedRecordingUploads === 1 ? "" : "s"} previously failed`,
-        };
-      }
-      if (pendingRecordingUploads > 0) {
-        return {
-          status: "degraded",
-          message: `${pendingRecordingUploads} recording upload${pendingRecordingUploads === 1 ? "" : "s"} waiting in the local queue`,
-        };
-      }
-      return { status: "ok", message: "Storage SDK is initialized; no queued recording uploads" };
-    });
-  }
-
-  private async checkFunctions(): Promise<HealthCheckResult> {
-    return timedHealthCheck("functions", async () => {
-      const { functionsBaseUrl } = await getRuntime();
-      const response = await fetchWithTimeout(`${functionsBaseUrl}/monitorHealth`);
-      if (!response.ok) {
-        return {
-          status: response.status >= 500 ? "down" : "degraded",
-          message: `monitorHealth returned HTTP ${response.status}`,
-          errorCode: `http-${response.status}`,
-        };
-      }
-      return { status: "ok", message: "monitorHealth responded" };
-    });
-  }
-
-  private async canUseCloudData(): Promise<boolean> {
-    if (!this.isCloudEnabled()) {
-      return false;
-    }
-    const { auth } = await getRuntime();
-    const user = await getActiveAuthUser(auth);
-    if (user) {
-      return true;
-    }
-    localStorage.setItem(CLOUD_MODE_KEY, "local");
-    return false;
+    if (!res.ok) throw new Error(`诊断上报失败：HTTP ${res.status}`);
+    return res.json().catch(() => ({ accepted: true })) as Promise<MonitorSubmitResult>;
   }
 
   async subscribe(listener: CloudSyncChangeListener): Promise<CloudSyncUnsubscribe> {
     const { db, auth } = await getRuntime();
     const user = await getActiveAuthUser(auth);
-    if (!user || !this.isCloudEnabled()) {
-      return () => undefined;
-    }
-
-    const initialized = { tags: false, words: false };
-    let notifyTimer: ReturnType<typeof setTimeout> | null = null;
-    const notify = () => {
-      if (notifyTimer) {
-        return;
-      }
-      notifyTimer = setTimeout(() => {
-        notifyTimer = null;
-        listener();
-      }, 0);
-    };
-    const notifyAfterInitial = (key: keyof typeof initialized) => () => {
-      if (!initialized[key]) {
-        initialized[key] = true;
-        return;
-      }
-      notify();
-    };
-    const unsubscribers = [
-      onSnapshot(
-        query(collection(db, userTagsPath(user.uid)), where("deletedAt", "==", null)),
-        notifyAfterInitial("tags"),
-        notify,
-      ),
-      onSnapshot(
-        query(collection(db, userWordsPath(user.uid)), where("deletedAt", "==", null)),
-        notifyAfterInitial("words"),
-        notify,
-      ),
-    ];
-
-    return () => {
-      if (notifyTimer) {
-        clearTimeout(notifyTimer);
-      }
-      unsubscribers.forEach((unsubscribe) => unsubscribe());
-    };
+    if (!user || !this.isCloudEnabled()) return () => undefined;
+    const sub = (p: string) => (next: () => void, err: () => void) =>
+      onSnapshot(query(collection(db, p), where("deletedAt", "==", null)), next, err);
+    return createCoalescedSubscription(
+      [sub(userTagsPath(user.uid)), sub(userWordsPath(user.uid))],
+      listener,
+    );
   }
 
   async loadVocabulary(): Promise<VocabularyLibrary> {
     const { db, auth } = await getRuntime();
     const uid = requireUid(auth.currentUser);
     await this.processRecordingQueue(uid).catch(() => undefined);
-
-    const [tagSnapshot, wordSnapshot, queuedRecordings] = await Promise.all([
+    const [tagSnap, wordSnap, queued] = await Promise.all([
       getDocs(query(collection(db, userTagsPath(uid)), where("deletedAt", "==", null))),
       getDocs(query(collection(db, userWordsPath(uid)), where("deletedAt", "==", null))),
-      listQueuedRecordings(uid),
+      listQueued(uid),
     ]);
-    const tagsById = new Map<string, TagRecord>();
-    tagSnapshot.docs.forEach((item) => {
-      tagsById.set(
-        item.id,
-        cloudTagToRecord(
-          item.id,
-          item.data() as CloudTagDocument,
-          0,
-          item.metadata.hasPendingWrites,
-        ),
-      );
+    const queuedByWord = new Map(queued.map((item) => [item.wordId, item]));
+    return buildCloudVocabulary(tagSnap.docs, wordSnap.docs, (word) => {
+      const q = queuedByWord.get(word.id);
+      return q
+        ? {
+            ...word,
+            hasRecording: true,
+            audioDurationMs: q.durationMs,
+            recordingUploadStatus: q.error ? "failed" : "queued",
+          }
+        : word;
     });
-    const queuedByWordId = new Map(queuedRecordings.map((item) => [item.wordId, item]));
-
-    const words = wordSnapshot.docs
-      .map((item) => {
-        const data = item.data() as CloudWordDocument;
-        const word = cloudWordToRecord(
-          item.id,
-          data,
-          tagsById.get(data.tagId ?? "") ?? null,
-          item.metadata.hasPendingWrites,
-        );
-        const queued = queuedByWordId.get(word.id);
-        return queued
-          ? {
-              ...word,
-              hasRecording: true,
-              audioDurationMs: queued.durationMs,
-              recordingUploadStatus: queued.error ? ("failed" as const) : ("queued" as const),
-            }
-          : word;
-      })
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-    const wordCounts = new Map<string, number>();
-    words.forEach((word) => {
-      if (word.tagId) {
-        wordCounts.set(word.tagId, (wordCounts.get(word.tagId) ?? 0) + 1);
-      }
-    });
-    const tags = Array.from(tagsById.values())
-      .map((tag) => ({ ...tag, wordCount: wordCounts.get(tag.id) ?? 0 }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-
-    return { words, tags };
   }
 
-  async listTags(): Promise<TagRecord[]> {
-    return (await this.loadVocabulary()).tags;
-  }
+  listTags = async (): Promise<TagRecord[]> => (await this.loadVocabulary()).tags;
+  listWords = async (filters: WordListFilters = {}): Promise<WordRecord[]> =>
+    filterWords((await this.loadVocabulary()).words, filters);
 
   async createTag(name: string): Promise<TagRecord> {
     const { db, auth } = await getRuntime();
     const uid = requireUid(auth.currentUser);
-    const normalizedName = name.trim();
-    if (!normalizedName) {
-      throw new Error("标签名称不能为空");
-    }
-
+    const normalized = name.trim();
+    if (!normalized) throw new Error("标签名称不能为空");
     const tags = await this.listTags();
-    const existing = tags.find((tag) => tag.name.toLowerCase() === normalizedName.toLowerCase());
-    if (existing) {
-      return existing;
-    }
+    const existing = tags.find((t) => t.name.toLowerCase() === normalized.toLowerCase());
+    if (existing) return existing;
 
     const now = new Date().toISOString();
     const id = createId();
     const tagDoc: CloudTagDocument = {
-      name: normalizedName,
+      name: normalized,
       color: TAG_COLORS[tags.length % TAG_COLORS.length],
       createdAt: now,
       updatedAt: now,
@@ -571,16 +436,11 @@ class FirebaseCloudApi {
     return cloudTagToRecord(id, tagDoc, 0, true);
   }
 
-  async listWords(filters: WordListFilters = {}): Promise<WordRecord[]> {
-    return filterWords((await this.loadVocabulary()).words, filters);
-  }
-
   async createWord(input: WordInput): Promise<WordRecord> {
     const { db, auth } = await getRuntime();
-    const uid = requireUid(auth.currentUser);
     const now = new Date().toISOString();
     const id = createId();
-    const wordDoc: CloudWordDocument = {
+    await setDoc(doc(db, userWordsPath(requireUid(auth.currentUser)), id), {
       text: normalizeWordText(input.text),
       tagId: normalizeTagId(input.tagId),
       toneNote: input.toneNote.trim(),
@@ -588,51 +448,50 @@ class FirebaseCloudApi {
       createdAt: now,
       updatedAt: now,
       deletedAt: null,
-    };
-    await setDoc(doc(db, userWordsPath(uid), id), wordDoc);
+    } satisfies CloudWordDocument);
     return this.requireWord(id);
   }
 
   async updateWord(id: string, input: WordInput): Promise<WordRecord> {
     const { db, auth } = await getRuntime();
-    const uid = requireUid(auth.currentUser);
-    const now = new Date().toISOString();
-    await updateDoc(doc(db, userWordsPath(uid), id), {
+    await updateDoc(doc(db, userWordsPath(requireUid(auth.currentUser)), id), {
       text: normalizeWordText(input.text),
       tagId: normalizeTagId(input.tagId),
       toneNote: input.toneNote.trim(),
-      updatedAt: now,
+      updatedAt: new Date().toISOString(),
     });
     return this.requireWord(id);
   }
 
   async deleteWord(id: string): Promise<void> {
     const { db, auth } = await getRuntime();
-    const uid = requireUid(auth.currentUser);
     const now = new Date().toISOString();
-    await updateDoc(doc(db, userWordsPath(uid), id), { deletedAt: now, updatedAt: now });
+    await updateDoc(doc(db, userWordsPath(requireUid(auth.currentUser)), id), {
+      deletedAt: now,
+      updatedAt: now,
+    });
   }
 
   async saveRecording(input: RecordingSaveInput): Promise<WordRecord> {
-    const { auth } = await getRuntime();
-    const uid = requireUid(auth.currentUser);
-    const blob = new Blob([input.audioBuffer], { type: input.mimeType });
-    const extension = extensionForMimeType(input.mimeType);
+    const uid = requireUid((await getRuntime()).auth.currentUser);
     const uploadId = createId();
-    const storagePath = recordingStoragePath(uid, input.wordId, uploadId, extension);
-    const upload: QueuedRecordingUpload = {
+    const now = new Date().toISOString();
+    await putQueued(uid, {
       id: `${uid}-${input.wordId}-${uploadId}`,
       wordId: input.wordId,
-      blob,
+      blob: new Blob([input.audioBuffer], { type: input.mimeType }),
       mimeType: input.mimeType,
       durationMs: Math.max(0, Math.round(input.durationMs)),
-      storagePath,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      storagePath: recordingStoragePath(
+        uid,
+        input.wordId,
+        uploadId,
+        extensionForMimeType(input.mimeType),
+      ),
+      createdAt: now,
+      updatedAt: now,
       error: null,
-    };
-
-    await putQueuedRecording(uid, upload);
+    });
     await this.processRecordingQueue(uid).catch(() => undefined);
     return this.requireWord(input.wordId);
   }
@@ -640,40 +499,20 @@ class FirebaseCloudApi {
   async getPlaybackUrl(wordId: string): Promise<string | null> {
     const { db, auth, storage } = await getRuntime();
     const uid = requireUid(auth.currentUser);
-    const queued = await getQueuedRecordingForWord(uid, wordId);
+    const queued = await getQueuedForWord(uid, wordId);
     if (queued) {
       const old = previewUrls.get(wordId);
-      if (old) {
-        URL.revokeObjectURL(old);
-      }
+      if (old) URL.revokeObjectURL(old);
       const url = URL.createObjectURL(queued.blob);
       previewUrls.set(wordId, url);
       return url;
     }
-
-    const wordSnapshot = await getDoc(doc(db, userWordsPath(uid), wordId));
-    const data = wordSnapshot.data() as CloudWordDocument | undefined;
-    if (!data?.recording?.storagePath) {
-      return null;
-    }
-    return getDownloadURL(ref(storage, data.recording.storagePath));
-  }
-
-  private async activateCloudSync(uid: string): Promise<void> {
-    const { db } = await getRuntime();
-    const userDocRef = doc(db, userPath(uid));
-    const userDoc = await getDoc(userDocRef);
-    const data = userDoc.data() as CloudLibraryDocument | undefined;
-    if (!data?.libraryInitialized) {
-      await this.importLocalLibrary(uid);
-      await setDoc(
-        userDocRef,
-        { libraryInitialized: true, updatedAt: new Date().toISOString() },
-        { merge: true },
-      );
-    }
-    localStorage.setItem(CLOUD_MODE_KEY, "cloud");
-    await this.processRecordingQueue(uid);
+    const data = (await getDoc(doc(db, userWordsPath(uid), wordId))).data() as
+      | CloudWordDocument
+      | undefined;
+    return data?.recording?.storagePath
+      ? getDownloadURL(ref(storage, data.recording.storagePath))
+      : null;
   }
 
   private async importLocalLibrary(uid: string): Promise<void> {
@@ -684,10 +523,10 @@ class FirebaseCloudApi {
     ]);
     const now = new Date().toISOString();
     await Promise.all(
-      tags.map((tag) =>
-        setDoc(doc(db, userTagsPath(uid), tag.id), {
-          name: tag.name,
-          color: tag.color,
+      tags.map((t) =>
+        setDoc(doc(db, userTagsPath(uid), t.id), {
+          name: t.name,
+          color: t.color,
           createdAt: now,
           updatedAt: now,
           deletedAt: null,
@@ -695,52 +534,50 @@ class FirebaseCloudApi {
       ),
     );
     await Promise.all(
-      words.map(async (word) => {
+      words.map(async (w) => {
         const wordDoc: CloudWordDocument = {
-          text: word.text,
-          tagId: word.tagId,
-          toneNote: word.toneNote,
+          text: w.text,
+          tagId: w.tagId,
+          toneNote: w.toneNote,
           recording: null,
-          createdAt: word.createdAt,
-          updatedAt: word.updatedAt,
+          createdAt: w.createdAt,
+          updatedAt: w.updatedAt,
           deletedAt: null,
         };
-        if (word.hasRecording) {
-          const recording = await this.readLocalRecording(word.id);
-          if (recording) {
-            const uploadId = createId();
-            const storagePath = recordingStoragePath(
-              uid,
-              word.id,
-              uploadId,
-              extensionForMimeType(recording.mimeType),
-            );
-            try {
-              await uploadBytes(ref(storage, storagePath), recording.blob, {
-                contentType: recording.mimeType,
-              });
-              wordDoc.recording = {
-                storagePath,
-                mimeType: recording.mimeType,
-                durationMs: word.audioDurationMs ?? 0,
-                uploadedAt: new Date().toISOString(),
-              };
-            } catch {
-              await putQueuedRecording(uid, {
-                id: `${uid}-${word.id}-${uploadId}`,
-                wordId: word.id,
-                blob: recording.blob,
-                mimeType: recording.mimeType,
-                durationMs: word.audioDurationMs ?? 0,
-                storagePath,
-                createdAt: now,
-                updatedAt: now,
-                error: null,
-              });
-            }
+        const recording = w.hasRecording ? await this.readLocalRecording(w.id) : null;
+        if (recording) {
+          const uploadId = createId();
+          const storagePath = recordingStoragePath(
+            uid,
+            w.id,
+            uploadId,
+            extensionForMimeType(recording.mimeType),
+          );
+          try {
+            await uploadBytes(ref(storage, storagePath), recording.blob, {
+              contentType: recording.mimeType,
+            });
+            wordDoc.recording = {
+              storagePath,
+              mimeType: recording.mimeType,
+              durationMs: w.audioDurationMs ?? 0,
+              uploadedAt: new Date().toISOString(),
+            };
+          } catch {
+            await putQueued(uid, {
+              id: `${uid}-${w.id}-${uploadId}`,
+              wordId: w.id,
+              blob: recording.blob,
+              mimeType: recording.mimeType,
+              durationMs: w.audioDurationMs ?? 0,
+              storagePath,
+              createdAt: now,
+              updatedAt: now,
+              error: null,
+            });
           }
         }
-        await setDoc(doc(db, userWordsPath(uid), word.id), wordDoc);
+        await setDoc(doc(db, userWordsPath(uid), w.id), wordDoc);
       }),
     );
   }
@@ -749,43 +586,21 @@ class FirebaseCloudApi {
     wordId: string,
   ): Promise<{ blob: Blob; mimeType: string } | null> {
     const directRead = this.localApi.recordings.readForWord;
-    if (directRead) {
-      try {
-        const data = await directRead(wordId);
-        if (!data) {
-          return null;
-        }
-        const mimeType = data.mimeType || "audio/webm";
-        return {
-          blob: new Blob([data.audioBuffer], { type: mimeType }),
-          mimeType,
-        };
-      } catch (caught) {
-        console.warn("Failed to read local recording for cloud import", {
-          wordId,
-          error: errorMessage(caught),
-        });
-        return null;
-      }
-    }
-
-    const playbackUrl = await this.localApi.recordings.getPlaybackUrl(wordId);
-    if (!playbackUrl) {
-      return null;
-    }
-
     try {
-      const response = await fetch(playbackUrl);
-      if (!response.ok) {
-        return null;
+      if (directRead) {
+        const data = await directRead(wordId);
+        if (!data) return null;
+        const mimeType = data.mimeType || "audio/webm";
+        return { blob: new Blob([data.audioBuffer], { type: mimeType }), mimeType };
       }
-      const blob = await response.blob();
-      return {
-        blob,
-        mimeType: blob.type || "audio/webm",
-      };
+      const playbackUrl = await this.localApi.recordings.getPlaybackUrl(wordId);
+      if (!playbackUrl) return null;
+      const res = await fetch(playbackUrl);
+      if (!res.ok) return null;
+      const blob = await res.blob();
+      return { blob, mimeType: blob.type || "audio/webm" };
     } catch (caught) {
-      console.warn("Failed to fetch local recording for cloud import", {
+      console.warn("Failed to read local recording for cloud import", {
         wordId,
         error: errorMessage(caught),
       });
@@ -794,38 +609,31 @@ class FirebaseCloudApi {
   }
 
   private async requireWord(id: string): Promise<WordRecord> {
-    const words = await this.listWords();
-    const word = words.find((item) => item.id === id);
-    if (!word) {
-      throw new Error("词条不存在");
-    }
+    const word = (await this.listWords()).find((w) => w.id === id);
+    if (!word) throw new Error("词条不存在");
     return word;
   }
 
   private async processRecordingQueue(uid: string): Promise<void> {
-    if (!navigator.onLine) {
-      return;
-    }
+    if (!navigator.onLine) return;
     const { db, storage } = await getRuntime();
-    const queued = await listQueuedRecordings(uid);
-    for (const upload of queued) {
+    for (const u of await listQueued(uid)) {
       try {
-        await uploadBytes(ref(storage, upload.storagePath), upload.blob, {
-          contentType: upload.mimeType,
-        });
-        await updateDoc(doc(db, userWordsPath(uid), upload.wordId), {
+        await uploadBytes(ref(storage, u.storagePath), u.blob, { contentType: u.mimeType });
+        const now = new Date().toISOString();
+        await updateDoc(doc(db, userWordsPath(uid), u.wordId), {
           recording: {
-            storagePath: upload.storagePath,
-            mimeType: upload.mimeType,
-            durationMs: upload.durationMs,
-            uploadedAt: new Date().toISOString(),
+            storagePath: u.storagePath,
+            mimeType: u.mimeType,
+            durationMs: u.durationMs,
+            uploadedAt: now,
           },
-          updatedAt: new Date().toISOString(),
+          updatedAt: now,
         });
-        await deleteQueuedRecording(uid, upload.id);
+        await deleteQueued(uid, u.id);
       } catch (caught) {
-        await putQueuedRecording(uid, {
-          ...upload,
+        await putQueued(uid, {
+          ...u,
           error: errorMessage(caught),
           updatedAt: new Date().toISOString(),
         });
@@ -834,117 +642,62 @@ class FirebaseCloudApi {
   }
 }
 
-async function getRuntime(): Promise<FirebaseRuntime> {
-  if (!runtimePromise) {
-    runtimePromise = Promise.resolve().then(() => {
-      const config = getFirebaseWebConfig();
-      const app = initializeApp(config);
-      return {
-        app,
-        auth: getAuth(app),
-        db: initializeFirestore(app, {
-          localCache: persistentLocalCache({ tabManager: persistentSingleTabManager(undefined) }),
-        }),
-        storage: getStorage(app),
-        functionsBaseUrl: functionsBaseUrl(config.projectId),
-      };
-    });
-  }
-  return runtimePromise;
-}
+const getRuntime = () =>
+  (runtimePromise ??= Promise.resolve().then(() => {
+    const config = getFirebaseWebConfig();
+    const app = initializeApp(config);
+    const configuredUrl = import.meta.env.VITE_FIREBASE_FUNCTIONS_BASE_URL?.trim();
+    return {
+      app,
+      auth: getAuth(app),
+      storage: getStorage(app),
+      db: initializeFirestore(app, {
+        localCache: persistentLocalCache({ tabManager: persistentSingleTabManager(undefined) }),
+      }),
+      functionsBaseUrl: configuredUrl
+        ? configuredUrl.replace(/\/+$/, "")
+        : `https://us-central1-${config.projectId}.cloudfunctions.net`,
+    };
+  }));
 
-function functionsBaseUrl(projectId: string): string {
-  const configured = import.meta.env.VITE_FIREBASE_FUNCTIONS_BASE_URL?.trim();
-  if (configured) {
-    return configured.replace(/\/+$/, "");
-  }
-  return `https://us-central1-${projectId}.cloudfunctions.net`;
-}
-
-function ensureAuthPersistence(auth: Auth): Promise<void> {
-  authPersistencePromise ??= setPersistence(auth, browserLocalPersistence);
-  return authPersistencePromise;
-}
+const ensureAuthPersistence = (auth: Auth) =>
+  (authPersistencePromise ??= setPersistence(auth, browserLocalPersistence));
 
 async function getActiveAuthUser(auth: Auth): Promise<User | null> {
   await ensureAuthPersistence(auth);
   const user = auth.currentUser;
-  if (!user) {
+  if (!user) return null;
+  const lastMs = user.metadata?.lastSignInTime ? Date.parse(user.metadata.lastSignInTime) : NaN;
+  if (Number.isFinite(lastMs) && Date.now() - lastMs > MAX_AUTH_AGE_MS) {
+    localStorage.setItem(CLOUD_MODE_KEY, "local");
+    await firebaseSignOut(auth);
     return null;
   }
-  if (!isAuthSessionExpired(user)) {
-    return user;
-  }
-
-  localStorage.setItem(CLOUD_MODE_KEY, "local");
-  await firebaseSignOut(auth);
-  return null;
+  return user;
 }
 
-function isAuthSessionExpired(user: User): boolean {
-  const lastSignInTime = user.metadata?.lastSignInTime;
-  if (!lastSignInTime) {
-    return false;
-  }
+const mapUser = (u: User | null): CloudUser | null =>
+  u ? { uid: u.uid, email: u.email, emailVerified: u.emailVerified } : null;
+const requireUid = (u: User | null) => {
+  if (!u) throw new Error("请先登录后再使用云同步");
+  return u.uid;
+};
 
-  const lastSignInMs = Date.parse(lastSignInTime);
-  return Number.isFinite(lastSignInMs) && Date.now() - lastSignInMs > MAX_AUTH_SESSION_AGE_MS;
-}
-
-function mapUser(user: User | null): CloudUser | null {
-  return user ? { uid: user.uid, email: user.email, emailVerified: user.emailVerified } : null;
-}
-
-function requireUid(user: User | null): string {
-  if (!user) {
-    throw new Error("请先登录后再使用云同步");
-  }
-  return user.uid;
-}
-
-function normalizeWordText(text: string): string {
-  const trimmed = text.trim();
-  if (!trimmed) {
-    throw new Error("词条不能为空");
-  }
-  return trimmed;
-}
-
-function normalizeTagId(tagId: string | null): string | null {
-  return tagId && tagId.trim() ? tagId : null;
-}
-
-function createId(): string {
-  return crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-}
-
-function errorMessage(caught: unknown): string {
-  return caught instanceof Error ? caught.message : "操作失败";
-}
-
-function errorCode(caught: unknown): string | null {
-  if (typeof caught === "object" && caught !== null && "code" in caught) {
-    const code = (caught as { code?: unknown }).code;
-    return typeof code === "string" ? code : null;
-  }
-  return null;
-}
-
-async function timedHealthCheck(
+async function timedCheck(
   service: HealthService,
-  check: () => Promise<HealthCheckOutcome>,
+  check: () => Promise<{ status: HealthStatus; message: string; errorCode?: string | null }>,
 ): Promise<HealthCheckResult> {
   const startedAt = performance.now();
   const checkedAt = new Date().toISOString();
   try {
-    const result = await check();
+    const r = await check();
     return {
       service,
-      status: result.status,
+      status: r.status,
       latencyMs: Math.max(0, Math.round(performance.now() - startedAt)),
       checkedAt,
-      message: result.message,
-      errorCode: result.errorCode ?? null,
+      message: r.message,
+      errorCode: r.errorCode ?? null,
     };
   } catch (caught) {
     return {
@@ -958,31 +711,26 @@ async function timedHealthCheck(
   }
 }
 
-function recordingQueueHealthCheck(
-  pendingRecordingUploads: number,
-  failedRecordingUploads: number,
-): HealthCheckResult {
+function queueCheck(pending: number, failed: number): HealthCheckResult {
   const checkedAt = new Date().toISOString();
-  if (failedRecordingUploads > 0) {
+  if (failed)
     return {
       service: "recordingQueue",
       status: "degraded",
       latencyMs: null,
       checkedAt,
-      message: `${failedRecordingUploads} recording upload${failedRecordingUploads === 1 ? "" : "s"} failed`,
+      message: `${failed} recording upload${failed === 1 ? "" : "s"} failed`,
       errorCode: "recording-queue-failed",
     };
-  }
-  if (pendingRecordingUploads > 0) {
+  if (pending)
     return {
       service: "recordingQueue",
       status: "degraded",
       latencyMs: null,
       checkedAt,
-      message: `${pendingRecordingUploads} recording upload${pendingRecordingUploads === 1 ? "" : "s"} pending`,
+      message: `${pending} recording upload${pending === 1 ? "" : "s"} pending`,
       errorCode: "recording-queue-pending",
     };
-  }
   return {
     service: "recordingQueue",
     status: "ok",
@@ -1008,127 +756,64 @@ async function fetchWithTimeout(
 }
 
 async function hashUid(uid: string): Promise<string> {
-  const subtle = crypto.subtle;
-  if (subtle) {
-    const digest = await subtle.digest("SHA-256", new TextEncoder().encode(uid));
-    return Array.from(new Uint8Array(digest))
-      .map((byte) => byte.toString(16).padStart(2, "0"))
+  if (crypto.subtle) {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(uid));
+    return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0"))
       .join("")
       .slice(0, 32);
   }
   let hash = 2166136261;
-  for (let index = 0; index < uid.length; index += 1) {
-    hash ^= uid.charCodeAt(index);
-    hash = Math.imul(hash, 16777619);
-  }
+  for (let i = 0; i < uid.length; i++) hash = Math.imul(hash ^ uid.charCodeAt(i), 16777619);
   return `fnv-${(hash >>> 0).toString(16).padStart(8, "0")}`;
 }
 
-async function openQueueDb(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(QUEUE_DB_NAME, 1);
-    request.onupgradeneeded = () => {
-      const db = request.result;
-      if (!db.objectStoreNames.contains(QUEUE_STORE_NAME)) {
-        const store = db.createObjectStore(QUEUE_STORE_NAME, { keyPath: "id" });
-        store.createIndex("uid", "uid", { unique: false });
-        store.createIndex("uid_wordId", ["uid", "wordId"], { unique: false });
-      }
-    };
-    request.onerror = () => reject(request.error);
-    request.onsuccess = () => resolve(request.result);
+const idbReq = <T = unknown>(req: IDBRequest<T>) =>
+  new Promise<T>((res, rej) => {
+    req.onerror = () => rej(req.error);
+    req.onsuccess = () => res(req.result);
   });
-}
 
-async function putQueuedRecording(uid: string, upload: QueuedRecordingUpload): Promise<void> {
-  if (!hasIndexedDb()) {
-    return;
-  }
-  const db = await openQueueDb();
-  await idbRequest(
-    db
-      .transaction(QUEUE_STORE_NAME, "readwrite")
-      .objectStore(QUEUE_STORE_NAME)
-      .put({ ...upload, uid }),
-  );
-  db.close();
-}
-
-async function listQueuedRecordings(uid: string): Promise<QueuedRecordingUpload[]> {
-  if (!hasIndexedDb()) {
-    return [];
-  }
-  const db = await openQueueDb();
-  const tx = db.transaction(QUEUE_STORE_NAME, "readonly");
-  const result = await idbRequest<({ uid: string } & QueuedRecordingUpload)[]>(
-    tx.objectStore(QUEUE_STORE_NAME).index("uid").getAll(uid) as IDBRequest<
-      ({ uid: string } & QueuedRecordingUpload)[]
-    >,
-  );
-  db.close();
-  return result;
-}
-
-async function countQueuedRecordings(uid: string): Promise<number> {
-  if (!hasIndexedDb()) {
-    return 0;
-  }
-  const db = await openQueueDb();
-  const count = await idbRequest<number>(
-    db
-      .transaction(QUEUE_STORE_NAME, "readonly")
-      .objectStore(QUEUE_STORE_NAME)
-      .index("uid")
-      .count(uid),
-  );
-  db.close();
-  return count;
-}
-
-async function getQueuedRecordingForWord(
-  uid: string,
-  wordId: string,
-): Promise<QueuedRecordingUpload | null> {
-  if (!hasIndexedDb()) {
-    return null;
-  }
-  const db = await openQueueDb();
-  const results = await idbRequest<({ uid: string } & QueuedRecordingUpload)[]>(
-    db
-      .transaction(QUEUE_STORE_NAME, "readonly")
-      .objectStore(QUEUE_STORE_NAME)
-      .index("uid_wordId")
-      .getAll([uid, wordId]),
-  );
-  db.close();
-  return results[0] ?? null;
-}
-
-async function deleteQueuedRecording(uid: string, id: string): Promise<void> {
-  if (!hasIndexedDb()) {
-    return;
-  }
-  const db = await openQueueDb();
-  const existing = await idbRequest<({ uid: string } & QueuedRecordingUpload) | undefined>(
-    db.transaction(QUEUE_STORE_NAME, "readonly").objectStore(QUEUE_STORE_NAME).get(id),
-  );
-  if (existing?.uid !== uid) {
+async function withQueueStore<T>(
+  mode: IDBTransactionMode,
+  fallback: T,
+  fn: (store: IDBObjectStore) => Promise<T>,
+): Promise<T> {
+  if (typeof indexedDB === "undefined") return fallback;
+  const req = indexedDB.open(QUEUE_DB_NAME, 1);
+  req.onupgradeneeded = () => {
+    if (!req.result.objectStoreNames.contains(QUEUE_STORE)) {
+      const s = req.result.createObjectStore(QUEUE_STORE, { keyPath: "id" });
+      s.createIndex("uid", "uid", { unique: false });
+      s.createIndex("uid_wordId", ["uid", "wordId"], { unique: false });
+    }
+  };
+  const db = await idbReq(req);
+  try {
+    return await fn(db.transaction(QUEUE_STORE, mode).objectStore(QUEUE_STORE));
+  } finally {
     db.close();
-    return;
   }
-  await idbRequest(
-    db.transaction(QUEUE_STORE_NAME, "readwrite").objectStore(QUEUE_STORE_NAME).delete(id),
-  );
-  db.close();
 }
 
-function hasIndexedDb(): boolean {
-  return typeof indexedDB !== "undefined";
-}
-
-function idbRequest<T = unknown>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onerror = () => reject(request.error);
-    request.onsuccess = () => resolve(request.result);
+const putQueued = (uid: string, u: QueuedUpload) =>
+  withQueueStore("readwrite", undefined, async (s) => {
+    await idbReq(s.put({ ...u, uid }));
   });
-}
+const listQueued = (uid: string) =>
+  withQueueStore<QueuedUpload[]>("readonly", [], (s) =>
+    idbReq(s.index("uid").getAll(uid) as IDBRequest<StoredUpload[]>),
+  );
+const countQueued = (uid: string) =>
+  withQueueStore("readonly", 0, (s) => idbReq<number>(s.index("uid").count(uid)));
+const getQueuedForWord = (uid: string, wordId: string) =>
+  withQueueStore<QueuedUpload | null>(
+    "readonly",
+    null,
+    async (s) =>
+      (await idbReq<StoredUpload[]>(s.index("uid_wordId").getAll([uid, wordId])))[0] ?? null,
+  );
+const deleteQueued = (uid: string, id: string) =>
+  withQueueStore("readwrite", undefined, async (s) => {
+    if ((await idbReq<StoredUpload | undefined>(s.get(id)))?.uid === uid)
+      await idbReq(s.delete(id));
+  });

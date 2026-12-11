@@ -6,26 +6,24 @@ import {
   useAudioRecorder,
   useAudioRecorderState,
 } from "expo-audio";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { AlertCircle, Mic, Play, RotateCcw, Square } from "../components/icons";
 import { errorMessage, formatDuration } from "../format";
 import { colors, styles } from "../theme";
 import type { MobileWordRecord, PendingRecording } from "../data/types";
 
-type AudioRecorderPanelProps = {
-  word: MobileWordRecord | null;
-  pendingRecording: PendingRecording | null;
-  onPreview: (recording: PendingRecording) => void;
-  onDiscard: () => void;
-};
-
 export function AudioRecorderPanel({
   word,
   pendingRecording,
   onPreview,
   onDiscard,
-}: AudioRecorderPanelProps) {
+}: {
+  word: MobileWordRecord | null;
+  pendingRecording: PendingRecording | null;
+  onPreview: (recording: PendingRecording) => void;
+  onDiscard: () => void;
+}) {
   const audioRecorder = useAudioRecorder({
     ...RecordingPresets.HIGH_QUALITY,
     directory: "document",
@@ -40,36 +38,23 @@ export function AudioRecorderPanel({
   const playbackUri = pendingRecording?.uri ?? word?.recordingUri ?? null;
   const hasRecording = Boolean(pendingRecording || word?.hasRecording);
   const displayDuration = pendingRecording?.durationMs ?? word?.audioDurationMs ?? 0;
-  const activeBars = useMemo(() => {
-    if (status !== "recording") {
-      return 0;
-    }
-    return 8 + Math.round(((elapsedMs / 160) % 1) * 12);
-  }, [elapsedMs, status]);
+  const activeBars = status === "recording" ? 8 + Math.round(((elapsedMs / 160) % 1) * 12) : 0;
 
   useEffect(() => {
-    if (status !== "recording") {
-      return undefined;
-    }
-
-    const timer = setInterval(() => {
-      setElapsedMs(Date.now() - startedAtRef.current);
-    }, 160);
-
+    if (status !== "recording") return;
+    const timer = setInterval(() => setElapsedMs(Date.now() - startedAtRef.current), 160);
     return () => clearInterval(timer);
   }, [status]);
 
-  useEffect(() => {
-    return () => {
+  useEffect(
+    () => () => {
       playerRef.current?.release();
-    };
-  }, []);
+    },
+    [],
+  );
 
-  async function playRecording() {
-    if (!playbackUri) {
-      return;
-    }
-
+  function playRecording() {
+    if (!playbackUri) return;
     try {
       playerRef.current?.pause();
       playerRef.current?.release();
@@ -85,16 +70,10 @@ export function AudioRecorderPanel({
   async function startRecording() {
     setRecordingError(null);
     try {
-      const permission = await AudioModule.requestRecordingPermissionsAsync();
-      if (!permission.granted) {
-        setRecordingError("麦克风权限被拒绝");
-        return;
+      if (!(await AudioModule.requestRecordingPermissionsAsync()).granted) {
+        return setRecordingError("麦克风权限被拒绝");
       }
-
-      await setAudioModeAsync({
-        playsInSilentMode: true,
-        allowsRecording: true,
-      });
+      await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
       await audioRecorder.prepareToRecordAsync();
       startedAtRef.current = Date.now();
       setElapsedMs(0);
@@ -107,26 +86,13 @@ export function AudioRecorderPanel({
   }
 
   async function stopRecording() {
-    if (!recorderState.isRecording && status !== "recording") {
-      return;
-    }
-
+    if (!recorderState.isRecording && status !== "recording") return;
     try {
       setStatus("processing");
       await audioRecorder.stop();
       const durationMs = Math.max(0, Date.now() - startedAtRef.current);
-      const uri = audioRecorder.uri;
-      if (!uri) {
-        setRecordingError("录音为空，请重试");
-        setStatus("idle");
-        return;
-      }
-
-      onPreview({
-        uri,
-        durationMs,
-        mimeType: "audio/m4a",
-      });
+      if (!audioRecorder.uri) return setRecordingError("录音为空，请重试");
+      onPreview({ uri: audioRecorder.uri, durationMs, mimeType: "audio/m4a" });
       setElapsedMs(durationMs);
     } catch (caught) {
       setRecordingError(errorMessage(caught));
@@ -156,7 +122,7 @@ export function AudioRecorderPanel({
           accessibilityRole="button"
           accessibilityLabel="试听录音"
           style={styles.secondaryButton}
-          onPress={() => void playRecording()}
+          onPress={playRecording}
         >
           <Play size={17} color={colors.primaryStrong} fill={colors.primaryStrong} />
           <Text style={styles.secondaryButtonText}>试听 {formatDuration(displayDuration)}</Text>
@@ -168,7 +134,7 @@ export function AudioRecorderPanel({
       )}
 
       <View style={styles.recorderControls}>
-        {status === "recording" || status === "processing" ? (
+        {status !== "idle" ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={status === "processing" ? "录音处理中" : "停止录音"}
@@ -191,27 +157,25 @@ export function AudioRecorderPanel({
             <Text style={styles.secondaryButtonText}>{hasRecording ? "重新录音" : "录音"}</Text>
           </Pressable>
         )}
-
         {pendingRecording && status !== "recording" ? (
           <Pressable accessibilityRole="button" style={styles.secondaryButton} onPress={onDiscard}>
             <RotateCcw size={16} color={colors.primaryStrong} />
             <Text style={styles.secondaryButtonText}>丢弃</Text>
           </Pressable>
         ) : null}
-
         <Text style={styles.timer}>
           {formatDuration(status === "recording" ? elapsedMs : displayDuration)}
         </Text>
       </View>
 
       <View accessibilityLabel="输入音量" style={styles.meter}>
-        {Array.from({ length: 22 }, (_, index) => (
+        {Array.from({ length: 22 }, (_, i) => (
           <View
-            key={index}
+            key={i}
             style={[
               styles.meterBar,
-              { height: 8 + (index % 4) * 4 },
-              status === "recording" && index < activeBars ? styles.meterBarActive : null,
+              { height: 8 + (i % 4) * 4 },
+              status === "recording" && i < activeBars ? styles.meterBarActive : null,
             ]}
           />
         ))}

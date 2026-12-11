@@ -1,197 +1,24 @@
 export type Locale = "en" | "zh";
-
 export const DEFAULT_LOCALE: Locale = "en";
 export const LOCALE_STORAGE_KEY = "pronunciation-vault.locale";
 
-type HealthStatusText = {
-  ok: string;
-  degraded: string;
-  down: string;
-  unknown: string;
+const sharedMonitor = {
+  title: "Service health",
+  recordingsSummary: (pending: number, failed: number) => `${pending} pending · ${failed} failed`,
+  healthStatus: { ok: "healthy", degraded: "degraded", down: "down", unknown: "unknown" },
 };
 
-export type I18nMessages = {
-  locale: {
-    ariaLabel: string;
-    english: string;
-    chinese: string;
-  };
-  app: {
-    name: string;
-    cloudMode: string;
-    localMode: string;
-    browserPreview: string;
-  };
-  sidebar: {
-    all: string;
-    untagged: string;
-    tags: string;
-    noTags: string;
-  };
-  list: {
-    ariaLabel: string;
-    searchLabel: string;
-    searchPlaceholder: string;
-    clearSearch: string;
-    addWord: string;
-    loading: string;
-    wordCount: (count: number) => string;
-    clearFilters: string;
-    noMatches: string;
-    addFirstWord: string;
-  };
-  detail: {
-    ariaLabel: string;
-    add: string;
-    edit: string;
-    details: string;
-    newWordTitle: string;
-    selectWordTitle: string;
-    empty: string;
-    deleteWord: string;
-    deleteConfirm: (word: string) => string;
-    wordLabel: string;
-    wordPlaceholder: string;
-    duplicateWord: (word: string) => string;
-    tagLabel: string;
-    untaggedOption: string;
-    newTagLabel: string;
-    newTagPlaceholder: string;
-    createTag: string;
-    toneNoteLabel: string;
-    toneNotePlaceholder: string;
-    pronunciationRecording: string;
-    newRecording: (duration: string) => string;
-    noRecording: string;
-    pendingSave: string;
-    audioPlaceholder: string;
-    save: string;
-    saving: string;
-  };
-  status: {
-    saved: string;
-    deleted: string;
-    newRecordingPending: string;
-  };
-  account: {
-    ariaLabel: string;
-    signedOutTrigger: string;
-    language: string;
-    cloudSync: string;
-    signUp: string;
-    signIn: string;
-    signedIn: string;
-    emailNotVerified: string;
-    disable: string;
-    enable: string;
-    resendVerification: string;
-    refreshCloudSync: string;
-    diagnostics: string;
-    signOut: string;
-    signOutShort: string;
-    localMode: string;
-    signedInCloudDisabled: string;
-    cloudModeSynced: string;
-    cloudModePendingUploads: (count: number) => string;
-  };
-  cloudMessages: {
-    signedInEnablingCloud: string;
-    signedInCloudEnabled: string;
-    signedUpEnablingCloud: string;
-    signedUpCloudEnabled: string;
-    signedInLocalMode: string;
-    verificationEmailSent: string;
-    signedOut: string;
-    cloudEnabled: string;
-    switchedLocal: string;
-    cloudRefreshed: string;
-    diagnosticsUnavailable: string;
-    diagnosticsRefreshed: string;
-    diagnosticsSubmitUnavailable: string;
-    diagnosticsSubmitted: string;
-    diagnosticsSkipped: string;
-  };
-  auth: {
-    cloudSyncAccount: string;
-    signInTitle: string;
-    signUpTitle: string;
-    email: string;
-    password: string;
-    emailAria: string;
-    passwordAria: string;
-    passwordPlaceholder: string;
-    passwordTooShort: string;
-    help: string;
-    switchToSignUp: string;
-    switchToSignIn: string;
-    submitting: string;
-    close: string;
-  };
-  monitor: {
-    eyebrow: string;
-    title: string;
-    close: string;
-    notChecked: string;
-    recordingsSummary: (pending: number, failed: number) => string;
-    empty: string;
-    refresh: string;
-    refreshing: string;
-    submit: string;
-    submitting: string;
-    healthStatus: HealthStatusText;
-  };
-  wordRow: {
-    play: (word: string) => string;
-    noRecording: string;
-    noNote: string;
-    untagged: string;
-  };
-  recorder: {
-    unsupported: string;
-    empty: string;
-    processing: string;
-    stop: string;
-    reRecord: string;
-    record: string;
-    discard: string;
-    inputLevel: string;
-    microphonePermissionDenied: string;
-  };
-  errors: {
-    firestoreOffline: string;
-    genericFailure: string;
-    authEmailAlreadyInUse: string;
-    authInvalidEmail: string;
-    authInvalidCredential: string;
-    authWeakPassword: string;
-    authTooManyRequests: string;
-    authNetworkFailed: string;
-    authRequiresRecentLogin: string;
-    cloudActivationUnavailable: string;
-    cloudActivationPermission: string;
-    cloudActivationGeneric: (message: string) => string;
-    messageOverrides: Record<string, string>;
-  };
-};
+const sharedLocale = { english: "EN", chinese: "中文" };
 
-const enMessages: I18nMessages = {
-  locale: {
-    ariaLabel: "Language",
-    english: "EN",
-    chinese: "中文",
-  },
+const enMessages = {
+  locale: sharedLocale,
   app: {
     name: "Pronunciation Vault",
     cloudMode: "Cloud mode",
     localMode: "Local mode",
     browserPreview: "Browser preview",
   },
-  sidebar: {
-    all: "All",
-    untagged: "Untagged",
-    tags: "Tags",
-    noTags: "No tags yet",
-  },
+  sidebar: { all: "All", untagged: "Untagged", tags: "Tags", noTags: "No tags yet" },
   list: {
     ariaLabel: "Word list",
     searchLabel: "Search words",
@@ -199,7 +26,7 @@ const enMessages: I18nMessages = {
     clearSearch: "Clear search",
     addWord: "Add word",
     loading: "Loading",
-    wordCount: (count) => `${count} ${count === 1 ? "word" : "words"}`,
+    wordCount: (count: number) => `${count} ${count === 1 ? "word" : "words"}`,
     clearFilters: "Clear filters",
     noMatches: "No matching words",
     addFirstWord: "Add the first word",
@@ -213,11 +40,11 @@ const enMessages: I18nMessages = {
     selectWordTitle: "Select a word",
     empty: "Select or add a word",
     deleteWord: "Delete word",
-    deleteConfirm: (word) =>
+    deleteConfirm: (word: string) =>
       `Delete "${word}"? Its recording will also be removed from this device.`,
     wordLabel: "Word",
     wordPlaceholder: "e.g. hello",
-    duplicateWord: (word) => `Duplicate word: ${word}`,
+    duplicateWord: (word: string) => `Duplicate word: ${word}`,
     tagLabel: "Tag",
     untaggedOption: "Untagged",
     newTagLabel: "New tag",
@@ -226,18 +53,14 @@ const enMessages: I18nMessages = {
     toneNoteLabel: "Tone notes",
     toneNotePlaceholder: "Record teacher tips, tone values, similar sounds, or common mistakes",
     pronunciationRecording: "Pronunciation recording",
-    newRecording: (duration) => `New recording ${duration}`,
+    newRecording: (duration: string) => `New recording ${duration}`,
     noRecording: "No recording yet",
     pendingSave: "Pending save",
     audioPlaceholder: "Save a recording to preview it here",
     save: "Save",
     saving: "Saving",
   },
-  status: {
-    saved: "Saved",
-    deleted: "Deleted",
-    newRecordingPending: "New recording pending save",
-  },
+  status: { saved: "Saved", deleted: "Deleted", newRecordingPending: "New recording pending save" },
   account: {
     ariaLabel: "Account",
     signedOutTrigger: "Sign in / Sign up",
@@ -252,12 +75,11 @@ const enMessages: I18nMessages = {
     resendVerification: "Resend verification email",
     refreshCloudSync: "Refresh cloud sync",
     diagnostics: "Diagnostics",
-    signOut: "Sign out of cloud account",
     signOutShort: "Sign out",
     localMode: "Local mode",
     signedInCloudDisabled: "Signed in · cloud sync disabled",
     cloudModeSynced: "Cloud mode · synced",
-    cloudModePendingUploads: (count) =>
+    cloudModePendingUploads: (count: number) =>
       `Cloud mode · ${count} recording ${count === 1 ? "upload" : "uploads"} pending`,
   },
   cloudMessages: {
@@ -294,25 +116,18 @@ const enMessages: I18nMessages = {
     close: "Close",
   },
   monitor: {
+    ...sharedMonitor,
     eyebrow: "Cloud sync diagnostics",
-    title: "Service health",
     close: "Close",
     notChecked: "Not checked yet",
-    recordingsSummary: (pending, failed) => `${pending} pending · ${failed} failed`,
     empty: "Refresh to get the current health snapshot",
     refresh: "Refresh",
     refreshing: "Refreshing",
     submit: "Submit",
     submitting: "Submitting",
-    healthStatus: {
-      ok: "healthy",
-      degraded: "degraded",
-      down: "down",
-      unknown: "unknown",
-    },
   },
   wordRow: {
-    play: (word) => `Play ${word}`,
+    play: (word: string) => `Play ${word}`,
     noRecording: "No recording",
     noNote: "No notes",
     untagged: "Untagged",
@@ -342,7 +157,7 @@ const enMessages: I18nMessages = {
       "Signed in, but cloud sync could not be enabled. Confirm the Firebase project has a default Firestore database and deployed Firestore/Storage rules.",
     cloudActivationPermission:
       "Signed in, but cloud sync permission was denied. Confirm Firestore/Storage rules are deployed to the current Firebase project.",
-    cloudActivationGeneric: (message) =>
+    cloudActivationGeneric: (message: string) =>
       `Signed in, but cloud sync could not be enabled: ${message}`,
     messageOverrides: {
       请先登录后再发送验证邮件: "Sign in before sending a verification email.",
@@ -354,28 +169,21 @@ const enMessages: I18nMessages = {
       操作失败: "Operation failed",
       云同步不可用: "Cloud sync unavailable",
       诊断上报不可用: "Diagnostics upload unavailable",
-    },
+    } as Record<string, string>,
   },
 };
 
+export type I18nMessages = typeof enMessages;
+
 const zhMessages: I18nMessages = {
-  locale: {
-    ariaLabel: "语言",
-    english: "EN",
-    chinese: "中文",
-  },
+  locale: sharedLocale,
   app: {
     name: "发音词库",
     cloudMode: "云端模式",
     localMode: "本地模式",
     browserPreview: "浏览器预览",
   },
-  sidebar: {
-    all: "全部",
-    untagged: "未分类",
-    tags: "标签",
-    noTags: "暂无标签",
-  },
+  sidebar: { all: "全部", untagged: "未分类", tags: "标签", noTags: "暂无标签" },
   list: {
     ariaLabel: "词条列表",
     searchLabel: "搜索词条",
@@ -416,11 +224,7 @@ const zhMessages: I18nMessages = {
     save: "保存",
     saving: "保存中",
   },
-  status: {
-    saved: "已保存",
-    deleted: "已删除",
-    newRecordingPending: "新录音待保存",
-  },
+  status: { saved: "已保存", deleted: "已删除", newRecordingPending: "新录音待保存" },
   account: {
     ariaLabel: "账户",
     signedOutTrigger: "登录 / 注册",
@@ -435,7 +239,6 @@ const zhMessages: I18nMessages = {
     resendVerification: "重发验证邮件",
     refreshCloudSync: "刷新云同步",
     diagnostics: "诊断",
-    signOut: "退出云端账号",
     signOutShort: "退出登录",
     localMode: "本地模式",
     signedInCloudDisabled: "已登录 · 云同步已停用",
@@ -476,22 +279,15 @@ const zhMessages: I18nMessages = {
     close: "关闭",
   },
   monitor: {
+    ...sharedMonitor,
     eyebrow: "云同步诊断",
-    title: "Service health",
     close: "关闭",
     notChecked: "尚未检查",
-    recordingsSummary: (pending, failed) => `${pending} pending · ${failed} failed`,
     empty: "点击刷新获取当前健康快照",
     refresh: "刷新",
     refreshing: "刷新中",
     submit: "上报",
     submitting: "上报中",
-    healthStatus: {
-      ok: "healthy",
-      degraded: "degraded",
-      down: "down",
-      unknown: "unknown",
-    },
   },
   wordRow: {
     play: (word) => `播放 ${word}`,
@@ -529,19 +325,13 @@ const zhMessages: I18nMessages = {
   },
 };
 
-export const messages: Record<Locale, I18nMessages> = {
-  en: enMessages,
-  zh: zhMessages,
-};
-
-export function isLocale(value: unknown): value is Locale {
-  return value === "en" || value === "zh";
-}
+export const messages: Record<Locale, I18nMessages> = { en: enMessages, zh: zhMessages };
+export const isLocale = (value: unknown): value is Locale => value === "en" || value === "zh";
 
 export function readStoredLocale(): Locale {
   try {
-    const storedLocale = globalThis.localStorage?.getItem(LOCALE_STORAGE_KEY);
-    return isLocale(storedLocale) ? storedLocale : DEFAULT_LOCALE;
+    const stored = globalThis.localStorage?.getItem(LOCALE_STORAGE_KEY);
+    return isLocale(stored) ? stored : DEFAULT_LOCALE;
   } catch {
     return DEFAULT_LOCALE;
   }
@@ -551,6 +341,6 @@ export function writeStoredLocale(locale: Locale): void {
   try {
     globalThis.localStorage?.setItem(LOCALE_STORAGE_KEY, locale);
   } catch {
-    // localStorage can be unavailable in restricted browser contexts.
+    // Ignore storage errors in restricted contexts.
   }
 }
