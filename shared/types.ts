@@ -4,7 +4,7 @@ export type SyncSource = "local" | "cloud";
 export type CloudMode = "local" | "cloud";
 export type RecordingUploadStatus = "local" | "queued" | "uploading" | "uploaded" | "failed";
 export type HealthStatus = "ok" | "degraded" | "down" | "unknown";
-export type HealthService = "auth" | "firestore" | "storage" | "functions" | "recordingQueue";
+export type HealthService = "auth" | "firestore" | "storage" | "recordingQueue";
 export type CloudSyncUnsubscribe = () => void;
 export type CloudSyncChangeListener = () => void;
 
@@ -45,7 +45,6 @@ export type RecordingReadResult = { audioBuffer: ArrayBuffer; mimeType: string }
 export type CloudUser = { uid: string; email: string | null; emailVerified: boolean };
 export type AuthState = { user: CloudUser | null };
 export type AuthInput = { email: string; password: string };
-export type MonitorSubmitResult = { accepted: boolean; reason?: "not_configured" };
 
 export type CloudSyncStatus = {
   mode: CloudMode;
@@ -110,6 +109,5 @@ export type VocabApi = {
   };
   monitor?: {
     getSnapshot(): Promise<MonitorSnapshot>;
-    submitSnapshot(snapshot: MonitorSnapshot): Promise<MonitorSubmitResult>;
   };
 };

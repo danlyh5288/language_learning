@@ -1,13 +1,7 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type {
-  CloudSyncStatus,
-  MonitorSnapshot,
-  MonitorSubmitResult,
-  VocabApi,
-  WordRecord,
-} from "../shared/types";
+import type { CloudSyncStatus, MonitorSnapshot, VocabApi, WordRecord } from "../shared/types";
 
 const mockApi = vi.hoisted(() => {
   const signedInUser = { uid: "user-1", email: "learner@example.com", emailVerified: false };
@@ -67,17 +61,16 @@ const mockApi = vi.hoisted(() => {
               errorCode: null,
             },
             {
-              service: "functions",
+              service: "recordingQueue",
               status: "degraded",
-              latencyMs: 120,
+              latencyMs: null,
               checkedAt: "2026-06-24T10:00:00.000Z",
-              message: "monitorHealth returned HTTP 503",
-              errorCode: "http-503",
+              message: "1 recording upload pending",
+              errorCode: "recording-queue-pending",
             },
           ],
         }) satisfies MonitorSnapshot,
     ),
-    submitMonitorSnapshot: vi.fn(async () => ({ accepted: true }) as MonitorSubmitResult),
   };
 });
 
@@ -116,7 +109,6 @@ vi.mock("./api", () => ({
     },
     monitor: {
       getSnapshot: mockApi.getMonitorSnapshot,
-      submitSnapshot: mockApi.submitMonitorSnapshot,
     },
   } satisfies VocabApi,
   isElectronRuntime: false,
@@ -204,7 +196,6 @@ describe("Cloud auth panel", () => {
       });
     });
     mockApi.getMonitorSnapshot.mockClear();
-    mockApi.submitMonitorSnapshot.mockClear();
   });
 
   it("opens login modal and enables submission only for valid input", async () => {
@@ -450,7 +441,7 @@ describe("Cloud auth panel", () => {
     expect(mockApi.vocabularyLoad).toHaveBeenCalledTimes(1);
   });
 
-  it("opens developer diagnostics and submits the current health snapshot", async () => {
+  it("opens developer diagnostics with local health checks only", async () => {
     const user = userEvent.setup();
     Object.assign(mockApi.status, {
       user: { uid: "user-1", email: "learner@example.com", emailVerified: true },
@@ -466,44 +457,10 @@ describe("Cloud auth panel", () => {
 
     const dialog = await screen.findByRole("dialog", { name: "Service health" });
     expect(await within(dialog).findByText("degraded")).toBeInTheDocument();
-    expect(within(dialog).getByText("Functions")).toBeInTheDocument();
-    expect(within(dialog).getByText("http-503")).toBeInTheDocument();
-
-    await user.click(within(dialog).getByRole("button", { name: "Submit" }));
-
-    expect(mockApi.submitMonitorSnapshot).toHaveBeenCalledWith(
-      await mockApi.getMonitorSnapshot.mock.results[0].value,
-    );
-    expect(await within(dialog).findByText("Diagnostics submitted")).toBeInTheDocument();
-  });
-
-  it("treats missing OpenObserve config as a skipped diagnostics upload", async () => {
-    const user = userEvent.setup();
-    mockApi.submitMonitorSnapshot.mockResolvedValueOnce({
-      accepted: false,
-      reason: "not_configured",
-    });
-    Object.assign(mockApi.status, {
-      user: { uid: "user-1", email: "learner@example.com", emailVerified: true },
-      mode: "cloud",
-      isEntitled: true,
-      isEnabled: true,
-    } satisfies Partial<CloudSyncStatus>);
-
-    render(<App />);
-
-    const { menu } = await openAccountMenu(user, /learner/);
-    await user.click(within(menu).getByRole("menuitem", { name: "Diagnostics" }));
-
-    const dialog = await screen.findByRole("dialog", { name: "Service health" });
-    await user.click(await within(dialog).findByRole("button", { name: "Submit" }));
-
-    expect(
-      await within(dialog).findByText(
-        "OpenObserve is not configured; diagnostics were not submitted",
-      ),
-    ).toBeInTheDocument();
-    expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
+    expect(within(dialog).getByText("Recording queue")).toBeInTheDocument();
+    expect(within(dialog).getByText("recording-queue-pending")).toBeInTheDocument();
+    expect(within(dialog).queryByText("Functions")).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: "Submit" })).not.toBeInTheDocument();
   });
 
   it("does not show the just-created word as a duplicate while a cloud save is still pending", async () => {

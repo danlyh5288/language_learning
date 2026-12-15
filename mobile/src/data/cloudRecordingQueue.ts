@@ -27,8 +27,23 @@ export const enqueueUpload = (db: VocabDatabase, uid: string, upload: QueuedUplo
     ],
   );
 
+export const replaceQueuedForWord = async (
+  db: VocabDatabase,
+  uid: string,
+  upload: QueuedUploadEntry,
+) => {
+  await enqueueUpload(db, uid, upload);
+  await db.runAsync(
+    "DELETE FROM cloud_recording_uploads WHERE user_id = ? AND word_id = ? AND id != ?",
+    [uid, upload.wordId, upload.id],
+  );
+};
+
 export const listQueued = (db: VocabDatabase, uid: string) =>
-  db.getAllAsync<SqlRow>("SELECT * FROM cloud_recording_uploads WHERE user_id = ?", [uid]);
+  db.getAllAsync<SqlRow>(
+    "SELECT * FROM cloud_recording_uploads WHERE user_id = ? ORDER BY datetime(created_at) ASC",
+    [uid],
+  );
 
 export const getQueuedForWord = (db: VocabDatabase, uid: string, wordId: string) =>
   db.getFirstAsync<SqlRow>(

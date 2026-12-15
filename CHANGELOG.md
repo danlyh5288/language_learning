@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Removed
+
+- Cloud Functions workspace (`monitorHealth`, `monitorIngest`, `stripeWebhook`, `cleanupReplacedRecording`); cloud sync now runs on the Firebase Spark plan without Functions.
+- Diagnostics "Submit" upload to OpenObserve and the Functions health check.
+- Unused Stripe entitlement schema and Firestore rule.
+
+### Fixed
+
+- Desktop/web and mobile: delete the replaced recording from Cloud Storage after a re-recording upload is linked to the word, instead of relying on the never-deployed cleanup function.
+- Desktop/web and mobile: process the recording upload queue serially and oldest-first, and drop superseded queued uploads when a word is re-recorded, so an older recording can never overwrite or delete a newer one.
+
 ## 0.1.9 - 2026-12-11
 
 ### Security

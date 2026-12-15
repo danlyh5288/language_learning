@@ -83,9 +83,6 @@ export const zhMessages: I18nMessages = {
     cloudRefreshed: "云同步已刷新",
     diagnosticsUnavailable: "诊断不可用",
     diagnosticsRefreshed: "诊断已刷新",
-    diagnosticsSubmitUnavailable: "诊断上报不可用",
-    diagnosticsSubmitted: "诊断已上报",
-    diagnosticsSkipped: "OpenObserve 未配置，诊断未上报",
   },
   auth: {
     cloudSyncAccount: "云同步账号",
@@ -111,8 +108,6 @@ export const zhMessages: I18nMessages = {
     empty: "点击刷新获取当前健康快照",
     refresh: "刷新",
     refreshing: "刷新中",
-    submit: "上报",
-    submitting: "上报中",
   },
   wordRow: {
     play: (word) => `播放 ${word}`,

@@ -91,9 +91,6 @@ export const enMessages = {
     cloudRefreshed: "Cloud sync refreshed",
     diagnosticsUnavailable: "Diagnostics unavailable",
     diagnosticsRefreshed: "Diagnostics refreshed",
-    diagnosticsSubmitUnavailable: "Diagnostics upload unavailable",
-    diagnosticsSubmitted: "Diagnostics submitted",
-    diagnosticsSkipped: "OpenObserve is not configured; diagnostics were not submitted",
   },
   auth: {
     cloudSyncAccount: "Cloud sync account",
@@ -119,8 +116,6 @@ export const enMessages = {
     empty: "Refresh to get the current health snapshot",
     refresh: "Refresh",
     refreshing: "Refreshing",
-    submit: "Submit",
-    submitting: "Submitting",
   },
   wordRow: {
     play: (word: string) => `Play ${word}`,
@@ -158,13 +153,11 @@ export const enMessages = {
     messageOverrides: {
       请先登录后再发送验证邮件: "Sign in before sending a verification email.",
       请先登录后再开启云同步: "Sign in before enabling cloud sync.",
-      请先登录后再上报诊断: "Sign in before submitting diagnostics.",
       标签名称不能为空: "Tag name cannot be empty",
       词条不存在: "Word does not exist",
       词条不能为空: "Word cannot be empty",
       操作失败: "Operation failed",
       云同步不可用: "Cloud sync unavailable",
-      诊断上报不可用: "Diagnostics upload unavailable",
     } as Record<string, string>,
   },
 };
