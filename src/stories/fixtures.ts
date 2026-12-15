@@ -61,6 +61,25 @@ export const fixtureWords: WordRecord[] = [
   fixtureWord({ id: "word-5", text: "落雨" }),
 ];
 
+const LARGE_LIBRARY_NEWEST_TIME = Date.parse(FIXTURE_TIMESTAMP);
+const LARGE_LIBRARY_STEP_MS = 60_000;
+
+export function buildLargeFixtureLibrary(count: number): WordRecord[] {
+  return Array.from({ length: count }, (_, index) => {
+    const template = fixtureWords[index % fixtureWords.length];
+    const timestamp = new Date(
+      LARGE_LIBRARY_NEWEST_TIME - index * LARGE_LIBRARY_STEP_MS,
+    ).toISOString();
+    return {
+      ...template,
+      id: `bulk-word-${index + 1}`,
+      text: `${template.text} ${index + 1}`,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    };
+  });
+}
+
 export const fixtureWordWithRecording = fixtureWords[0];
 export const fixtureWordWithoutRecording = fixtureWords[4];
 

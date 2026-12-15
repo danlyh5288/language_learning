@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { withPanelFrame } from "../stories/decorators";
-import { fixtureTags, fixtureWords } from "../stories/fixtures";
+import { buildLargeFixtureLibrary, fixtureTags, fixtureWords } from "../stories/fixtures";
 import { WordListPanel } from "./WordListPanel";
 
 const library = { allWords: fixtureWords, tags: fixtureTags };
@@ -31,6 +31,16 @@ export const FilteredByTag: Story = {
 
 export const NoMatches: Story = {
   parameters: { appState: { ...library, query: "missing" } },
+};
+
+export const LargeLibrary: Story = {
+  parameters: {
+    appState: {
+      allWords: buildLargeFixtureLibrary(1000),
+      tags: fixtureTags,
+      editorTarget: { mode: "edit", wordId: "bulk-word-2" },
+    },
+  },
 };
 
 export const Loading: Story = {

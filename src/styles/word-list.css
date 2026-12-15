@@ -56,6 +56,9 @@
   min-height: 0;
   overflow: auto;
 }
+.word-list-track {
+  box-sizing: border-box;
+}
 
 .word-row {
   display: grid;
