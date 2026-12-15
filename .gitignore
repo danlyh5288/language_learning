@@ -15,3 +15,6 @@ ui-debug.log
 mobile/GoogleService-Info.plist
 mobile/google-services.json
 .DS_Store
+storybook-static/
+test-results/
+playwright-report/

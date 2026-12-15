@@ -5,6 +5,14 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -46,3 +54,47 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  visual-regression:
+    name: Visual regression
+    runs-on: ubuntu-24.04-arm
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
+      options: --ipc=host
+    env:
+      HOME: /root
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Storybook
+        run: npm run storybook:build
+
+      - name: Compare Storybook screenshots with baselines
+        id: compare
+        run: npm run test:visual
+
+      - name: Upload visual diff report
+        if: failure() && steps.compare.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-diff-report
+          path: |
+            playwright-report/
+            test-results/visual/
+          retention-days: 14
+
+      - name: Summarize visual differences
+        if: failure() && steps.compare.outcome == 'failure'
+        run: node scripts/visual-diff-summary.mjs >> "$GITHUB_STEP_SUMMARY"

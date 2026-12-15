@@ -18,8 +18,14 @@ export function createAppStore(): AppStore {
 
 const AppStoreContext = createContext<AppStore | null>(null);
 
-export function AppStoreProvider({ children }: { children: ReactNode }) {
-  const [store] = useState(createAppStore);
+export function AppStoreProvider({
+  children,
+  store: providedStore,
+}: {
+  children: ReactNode;
+  store?: AppStore;
+}) {
+  const [store] = useState(() => providedStore ?? createAppStore());
   return <AppStoreContext.Provider value={store}>{children}</AppStoreContext.Provider>;
 }
 

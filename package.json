@@ -22,13 +22,18 @@
     "mobile:test": "npm run test --workspace @pronunciation-vault/mobile",
     "functions:build": "npm run build --workspace @pronunciation-vault/functions",
     "preview": "vite preview --host 127.0.0.1",
+    "storybook": "storybook dev -p 6006 --no-open",
+    "storybook:build": "storybook build --quiet --output-dir storybook-static",
+    "test:visual": "playwright test --config=visual-tests/playwright.config.ts",
+    "test:visual:docker": "node scripts/visual-tests-docker.mjs",
+    "test:visual:update": "node scripts/visual-tests-docker.mjs --update-snapshots=all",
     "test:firebase:rules": "firebase emulators:exec --only firestore,storage \"vitest --run --config firebase/vitest.config.mts\"",
     "test": "vitest",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.node.json --noEmit",
     "version:bump": "node scripts/bump-version.mjs $npm_config_release",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
-    "lint": "oxlint && node lint/check-no-disable-directives.mjs",
+    "lint": "oxlint && node lint/check-no-disable-directives.mjs && node lint/check-playwright-image.mjs",
     "prepare": "husky"
   },
   "dependencies": {
@@ -44,6 +49,8 @@
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",
+    "@playwright/test": "1.66.0",
+    "@storybook/react-vite": "^11.0.6",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.15",
@@ -58,6 +65,7 @@
     "jsdom": "^31.2.0",
     "oxfmt": "^0.82.0",
     "oxlint": "^1.98.0",
+    "storybook": "^11.0.6",
     "typescript": "^7.0.2",
     "vite": "^8.0.16",
     "vitest": "^5.1.2"
