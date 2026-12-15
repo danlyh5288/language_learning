@@ -19,6 +19,7 @@
 - `MediaRecorder` for browser-native audio capture
 - Firebase Auth, Firestore, and Cloud Storage for optional cloud sync support (runs on the free Spark plan; no Cloud Functions)
 - Vitest + Testing Library for UI flow tests
+- Storybook + Playwright for component stories and visual regression screenshots
 
 ## Local Development
 
@@ -82,6 +83,34 @@ npm run mobile:typecheck
 npm run mobile:test
 npm audit
 ```
+
+## Storybook and Visual Regression
+
+Browse the desktop renderer components in isolation:
+
+```bash
+npm run storybook
+```
+
+Stories live next to their components (`src/**/*.stories.tsx`). Store-connected components read their state from `parameters.appState`, and the toolbar switches between English and Chinese.
+
+Every story has a committed baseline screenshot in `visual-tests/__screenshots__/`. Screenshots are always rendered inside the `mcr.microsoft.com/playwright` Docker image on `linux/arm64`, the same environment CI uses, so local runs need Docker (Docker Desktop, OrbStack, or Colima):
+
+```bash
+npm run test:visual:docker
+npm run test:visual:update
+```
+
+Each screenshot is cropped to the story's rendered content (including menus and dialogs portaled to `<body>`) with a 24px margin and 64px below for shadows; full-screen stories and modals keep the whole 1280×800 viewport. `test:visual:docker` compares the current Storybook build against the baselines. `test:visual:update` rewrites the baselines and removes screenshots for deleted stories.
+
+In CI, two checks guard the screenshots:
+
+- **Visual regression** fails when a story no longer matches its baseline. The run uploads a `visual-diff-report` artifact; open `playwright-report/index.html` to see expected, actual, and diff images side by side.
+- **Visual diff review** is a commit status set by `.github/workflows/visual-review.yml`. It fails on any PR commit that changes baseline PNGs until a reviewer has looked at the image diffs in **Files changed** and added the `visual-diff-approved` label. The label approves that exact head commit and is removed automatically. A later push keeps the approval only when the baseline directory is byte-for-byte unchanged; otherwise the label must be added again after a fresh review.
+
+To accept an intended visual change, either commit the output of `npm run test:visual:update`, or add the `update-visual-baselines` label to the PR so CI regenerates and commits the baselines and re-runs CI on that commit. Then review the PNG diffs and add `visual-diff-approved`.
+
+Make `test`, `Visual regression`, and `Visual diff review` required checks in the `main` branch protection rules.
 
 ## Data Storage
 
