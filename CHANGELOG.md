@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Security
+
+- Override `semver` to `^7.8.6` to clear GHSA-rfgr-cjwv-66j6 (ReDoS in range parsing) pulled in through `electron-builder`, which pins `semver@~7.7.3`.
+
 ### Changed
 
 - Desktop/web: virtualize the word list with `@tanstack/react-virtual` so only the rows near the visible window are mounted, keeping scrolling and filtering responsive in large libraries.
