@@ -1,9 +1,8 @@
 import { StatusBar } from "expo-status-bar";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { SQLiteProvider, useSQLiteContext } from "expo-sqlite";
 import { Text, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import type { CloudSyncStatus } from "../shared/types";
 import { BottomTabBar, type MobileTab } from "./src/components/BottomTabBar";
 import { FirebaseMobileSession } from "./src/data/firebaseMobileSession";
 import { FirebaseVocabularyRepository } from "./src/data/firebaseVocabularyRepository";
@@ -13,7 +12,7 @@ import {
   migrateVocabularyDb,
   VocabularyRepository,
 } from "./src/data/vocabularyRepository";
-import { errorMessage } from "./src/format";
+import { useCloudSession } from "./src/hooks/useCloudSession";
 import { AccountScreen, type AuthMode } from "./src/screens/AccountScreen";
 import { VocabularyScreen } from "./src/screens/VocabularyScreen";
 import { styles } from "./src/theme";
@@ -38,41 +37,19 @@ function RepositoryBackedApp() {
   const localRepo = useMemo(() => new VocabularyRepository(adapter), [adapter]);
   const cloudRepo = useMemo(() => new FirebaseVocabularyRepository(adapter), [adapter]);
   const session = useMemo(() => new FirebaseMobileSession(adapter), [adapter]);
-  const [isCloudEnabled, setIsCloudEnabled] = useState(false);
-  const [cloudStatus, setCloudStatus] = useState<CloudSyncStatus | null>(null);
+  const {
+    isCloudEnabled,
+    setIsCloudEnabled,
+    cloudStatus,
+    cloudMessage,
+    cloudError,
+    isCloudBusy,
+    runCloudAction,
+  } = useCloudSession(session);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [authMode, setAuthMode] = useState<AuthMode>("signIn");
   const [activeTab, setActiveTab] = useState<MobileTab>("home");
-  const [cloudMessage, setCloudMessage] = useState<string | null>(null);
-  const [cloudError, setCloudError] = useState<string | null>(null);
-  const [isCloudBusy, setIsCloudBusy] = useState(false);
-
-  const refreshCloudStatus = useCallback(
-    async (enabledOverride?: boolean) => {
-      setCloudStatus(await session.getStatus(enabledOverride ?? isCloudEnabled));
-    },
-    [session, isCloudEnabled],
-  );
-
-  useEffect(() => {
-    void refreshCloudStatus().catch((caught) => setCloudError(errorMessage(caught)));
-  }, [refreshCloudStatus]);
-
-  async function runCloudAction(action: () => Promise<boolean | void>, successMessage?: string) {
-    setIsCloudBusy(true);
-    setCloudError(null);
-    setCloudMessage(null);
-    try {
-      const next = await action();
-      await refreshCloudStatus(typeof next === "boolean" ? next : undefined);
-      if (successMessage) setCloudMessage(successMessage);
-    } catch (caught) {
-      setCloudError(errorMessage(caught));
-    } finally {
-      setIsCloudBusy(false);
-    }
-  }
 
   return (
     <View style={styles.screen}>

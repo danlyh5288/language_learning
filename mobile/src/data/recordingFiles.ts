@@ -16,8 +16,6 @@ export const expoRecordingFiles: RecordingFileStore = {
     try {
       const file = new File(uri);
       if (file.exists) file.delete();
-    } catch {
-      // Missing temp files should not block saving or deleting vocabulary metadata.
-    }
+    } catch {}
   },
 };

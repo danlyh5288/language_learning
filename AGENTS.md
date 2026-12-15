@@ -21,6 +21,9 @@ This is a local-first Electron app for pronunciation vocabulary study. Preserve 
 - Prefer small typed IPC methods over broad generic channels.
 - Keep recording replacement safe: save the new audio first, update metadata, then remove the old file.
 - UI changes should preserve the three-column calm study-tool layout unless the user asks for a redesign.
+- Do not call `useEffect` / `useLayoutEffect` / `useInsertionEffect` in components. Wrap each effect in a named custom hook (e.g. `useWebSocket`, `useChartInstance`) under `src/hooks/` (desktop) or `mobile/src/hooks/` (mobile). `npm run lint` enforces this in CI.
+- Do not set state synchronously inside an effect (`react/set-state-in-effect` is an error). Derive values during render, initialize state directly, or set state from event handlers; effects may only set state from async callbacks of an external system (promise `.then`, subscriptions, timers).
+- Do not write comments in JS/TS code (`project/no-comments`, defined in `lint/project-plugin.mjs`). Express intent through names, types, and small well-named helpers. Only TypeScript triple-slash directives (`/// <reference ...>`) are allowed. Lint disable/enable directives are rejected by `lint/check-no-disable-directives.mjs`.
 
 ## Checks
 
@@ -28,6 +31,7 @@ Run these before publishing changes:
 
 ```bash
 npm run format:check
+npm run lint
 npm run typecheck
 npm test -- --run
 npm run build

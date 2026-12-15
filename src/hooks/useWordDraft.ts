@@ -19,29 +19,40 @@ export function useWordDraft(selectedWord: WordRecord | null, isCreating: boolea
   const [draft, setDraft] = useState<WordInput>(() => draftFromWord(selectedWord));
   const [newTagName, setNewTagName] = useState("");
   const [pendingRecording, setPendingRecording] = useState<PendingRecording | null>(null);
-  const [playbackUrl, setPlaybackUrl] = useState<string | null>(null);
+  const [fetchedPlayback, setFetchedPlayback] = useState<{
+    key: string;
+    url: string | null;
+  } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const hasPendingRecording = pendingRecording !== null;
+  const savedRecordingKey =
+    selectedWord?.hasRecording && !hasPendingRecording
+      ? `${selectedWord.id}:${selectedWord.updatedAt}`
+      : null;
+  const savedRecordingWordId = selectedWord?.id;
+
   useEffect(() => {
+    if (!savedRecordingKey || !savedRecordingWordId) return;
     let cancelled = false;
-    (async () => {
-      if (pendingRecording) return setPlaybackUrl(pendingRecording.url);
-      if (!selectedWord?.hasRecording) return setPlaybackUrl(null);
-      const url = await api.recordings.getPlaybackUrl(selectedWord.id);
-      if (!cancelled) setPlaybackUrl(url);
-    })().catch((caught) => setError(formatAppError(caught, store.getState().i18n)));
+    api.recordings.getPlaybackUrl(savedRecordingWordId).then(
+      (url) => {
+        if (!cancelled) setFetchedPlayback({ key: savedRecordingKey, url });
+      },
+      (caught) => {
+        if (!cancelled) setError(formatAppError(caught, store.getState().i18n));
+      },
+    );
     return () => {
       cancelled = true;
     };
-  }, [
-    pendingRecording,
-    selectedWord?.hasRecording,
-    selectedWord?.id,
-    selectedWord?.updatedAt,
-    store,
-  ]);
+  }, [savedRecordingKey, savedRecordingWordId, store]);
+
+  const playbackUrl =
+    pendingRecording?.url ??
+    (savedRecordingKey && fetchedPlayback?.key === savedRecordingKey ? fetchedPlayback.url : null);
 
   useEffect(
     () => () => {

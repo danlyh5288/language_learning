@@ -21,7 +21,5 @@ export function readStoredLocale(): Locale {
 export function writeStoredLocale(locale: Locale): void {
   try {
     globalThis.localStorage?.setItem(LOCALE_STORAGE_KEY, locale);
-  } catch {
-    // Ignore storage errors in restricted contexts.
-  }
+  } catch {}
 }
