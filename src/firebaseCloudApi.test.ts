@@ -111,10 +111,6 @@ describe("Firebase cloud API", () => {
     });
     firebaseMocks.signOut.mockClear();
     firebaseMocks.uploadBytes.mockClear();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response(JSON.stringify({ accepted: true }), { status: 200 })),
-    );
   });
 
   it("treats a signed-in unverified user as cloud-capable", async () => {
@@ -420,28 +416,8 @@ describe("Firebase cloud API", () => {
       "auth",
       "firestore",
       "storage",
-      "functions",
       "recordingQueue",
     ]);
-  });
-
-  it("submits monitor snapshots through the authenticated function proxy", async () => {
-    const { createFirebaseAwareApi } = await import("./firebaseCloudApi");
-    const api = createFirebaseAwareApi(createLocalApi());
-    const snapshot = await api.monitor?.getSnapshot();
-
-    await expect(api.monitor?.submitSnapshot(snapshot!)).resolves.toEqual({ accepted: true });
-
-    expect(fetch).toHaveBeenLastCalledWith(
-      "https://us-central1-test-project.cloudfunctions.net/monitorIngest",
-      expect.objectContaining({
-        method: "POST",
-        headers: expect.objectContaining({
-          authorization: "Bearer firebase-token",
-          "content-type": "application/json",
-        }),
-      }),
-    );
   });
 
   it("creates and updates cloud words without scanning full collections", async () => {

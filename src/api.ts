@@ -72,8 +72,6 @@ function createLazyFirebaseApi(localApi: VocabApi): VocabApi {
         !isCloud() && !cloudApiPromise
           ? localMonitorSnapshot()
           : ((await (await getCloud()).monitor?.getSnapshot()) ?? localMonitorSnapshot()),
-      submitSnapshot: (snapshot) =>
-        requireCloud((cloud) => cloud.monitor?.submitSnapshot(snapshot), "诊断上报不可用"),
     },
   };
 }
@@ -107,7 +105,6 @@ function localMonitorSnapshot(): MonitorSnapshot {
       check("auth", "unknown", "no cloud user is signed in"),
       check("firestore", "unknown", "cloud sync is not active"),
       check("storage", "unknown", "cloud sync is not active"),
-      check("functions", "unknown", "cloud sync is not active"),
       check("recordingQueue", "ok", "recording upload queue is empty"),
     ],
   };

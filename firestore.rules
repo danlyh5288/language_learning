@@ -32,11 +32,6 @@ service cloud.firestore {
         request.resource.data.keys().hasOnly(userShellKeys());
       allow delete: if false;
 
-      match /entitlements/{entitlementId} {
-        allow read: if owns(userId);
-        allow write: if false;
-      }
-
       match /tags/{tagId} {
         allow read: if canUseCloudSync(userId);
         allow create, update: if canUseCloudSync(userId) &&

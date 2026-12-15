@@ -1,16 +1,16 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { Cloud, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
+import type { HealthService } from "../../shared/types";
 import { summarizeHealthStatus } from "../../shared/vocabulary";
 import { useMonitorSnapshot } from "../hooks/useMonitorSnapshot";
 import { useAppStore } from "../store";
 import { CloudFeedback } from "./CloudFeedback";
 import { ModalShell } from "./ModalShell";
 
-const SERVICE_LABELS: Record<string, string> = {
+const SERVICE_LABELS: Record<HealthService, string> = {
   auth: "Auth",
   firestore: "Firestore",
   storage: "Storage",
-  functions: "Functions",
   recordingQueue: "Recording queue",
 };
 
@@ -24,7 +24,7 @@ function MonitorModalContent() {
   const locale = useAppStore((s) => s.locale);
   const closeMonitorModal = useAppStore((s) => s.closeMonitorModal);
 
-  const { snapshot, busy, message, error, refresh, submit } = useMonitorSnapshot();
+  const { snapshot, busy, message, error, refresh } = useMonitorSnapshot();
 
   const overall = snapshot
     ? summarizeHealthStatus(snapshot.checks.map((check) => check.status))
@@ -71,7 +71,7 @@ function MonitorModalContent() {
           <div className="monitor-check-row" key={check.service}>
             <span className={`health-dot ${check.status}`} />
             <div>
-              <strong>{SERVICE_LABELS[check.service] ?? check.service}</strong>
+              <strong>{SERVICE_LABELS[check.service]}</strong>
               <p>{check.message}</p>
               {check.errorCode ? <code>{check.errorCode}</code> : null}
             </div>
@@ -89,15 +89,6 @@ function MonitorModalContent() {
         >
           <RefreshCw size={15} />
           {busy ? i18n.monitor.refreshing : i18n.monitor.refresh}
-        </button>
-        <button
-          className="primary-button"
-          type="button"
-          disabled={busy || !snapshot}
-          onClick={() => void submit()}
-        >
-          <Cloud size={15} />
-          {busy ? i18n.monitor.submitting : i18n.monitor.submit}
         </button>
       </div>
     </ModalShell>

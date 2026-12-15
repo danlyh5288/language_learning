@@ -8,7 +8,7 @@ import {
   type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
 import { doc, setDoc } from "firebase/firestore";
-import { ref, uploadString } from "firebase/storage";
+import { deleteObject, ref, uploadString } from "firebase/storage";
 
 let testEnv: RulesTestEnvironment;
 
@@ -110,5 +110,21 @@ describe("Firebase security rules", () => {
     await assertSucceeds(
       uploadString(ref(userTwoStorage, "recordings/user-2/word-1/recording-1.m4a"), "audio"),
     );
+  });
+
+  it("lets only the owner delete a replaced recording", async () => {
+    const path = "recordings/user-1/word-1/replaced.m4a";
+    const userOneStorage = testEnv
+      .authenticatedContext("user-1", { email_verified: false })
+      .storage();
+    await assertSucceeds(uploadString(ref(userOneStorage, path), "audio"));
+
+    await assertFails(deleteObject(ref(testEnv.unauthenticatedContext().storage(), path)));
+    await assertFails(
+      deleteObject(
+        ref(testEnv.authenticatedContext("user-2", { email_verified: false }).storage(), path),
+      ),
+    );
+    await assertSucceeds(deleteObject(ref(userOneStorage, path)));
   });
 });

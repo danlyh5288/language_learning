@@ -41,21 +41,6 @@ export function useMonitorSnapshot() {
     [run, store],
   );
 
-  const submit = useCallback(
-    () =>
-      run(store.getState().i18n.cloudMessages.diagnosticsSubmitUnavailable, async (monitor) => {
-        const current = snapshot ?? (await monitor.getSnapshot());
-        setSnapshot(current);
-        const { cloudMessages } = store.getState().i18n;
-        setMessage(
-          (await monitor.submitSnapshot(current)).accepted
-            ? cloudMessages.diagnosticsSubmitted
-            : cloudMessages.diagnosticsSkipped,
-        );
-      }),
-    [run, snapshot, store],
-  );
-
   useEffect(() => {
     const monitor = api.monitor;
     if (!monitor) return;
@@ -80,5 +65,5 @@ export function useMonitorSnapshot() {
     };
   }, [store]);
 
-  return { snapshot, busy, message, error, refresh, submit };
+  return { snapshot, busy, message, error, refresh };
 }

@@ -35,12 +35,6 @@ export type CloudWordDocument = {
   deletedAt: CloudDate | null;
 };
 export type CloudLibraryDocument = { libraryInitialized: boolean; updatedAt: CloudDate };
-export type CloudEntitlementDocument = {
-  active: boolean;
-  source: "stripe" | "app_store" | "play_billing" | "manual";
-  updatedAt: CloudDate;
-  expiresAt?: CloudDate | null;
-};
 export type RecordingUploadQueueItem = {
   id: string;
   wordId: string;
@@ -57,7 +51,6 @@ export type RecordingUploadQueueItem = {
 export const userPath = (uid: string) => `users/${uid}`;
 export const userTagsPath = (uid: string) => `${userPath(uid)}/tags`;
 export const userWordsPath = (uid: string) => `${userPath(uid)}/words`;
-export const cloudSyncEntitlementPath = (uid: string) => `${userPath(uid)}/entitlements/cloudSync`;
 export const recordingStoragePath = (
   uid: string,
   wordId: string,
