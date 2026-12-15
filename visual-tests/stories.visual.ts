@@ -6,10 +6,13 @@ type StoryIndexEntry = { id: string; title: string; name: string; type: "story" 
 type StoryIndex = { entries: Record<string, StoryIndexEntry> };
 type StoryRender = { id: string; phase?: string };
 type StorybookWindow = { __STORYBOOK_PREVIEW__?: { storyRenders: StoryRender[] } };
+type Clip = { x: number; y: number; width: number; height: number };
+type ClipMargin = { top: number; right: number; bottom: number; left: number };
 
 const FIXED_CLOCK = new Date("2026-01-15T09:30:00.000Z");
 const storyIndexPath = join(__dirname, "..", "storybook-static", "index.json");
 const screenshotsDir = join(__dirname, "__screenshots__");
+const CONTENT_MARGIN: ClipMargin = { top: 24, right: 24, bottom: 64, left: 24 };
 
 function readStories(): StoryIndexEntry[] {
   const index = JSON.parse(readFileSync(storyIndexPath, "utf8")) as StoryIndex;
@@ -32,6 +35,42 @@ async function waitForStoryToFinish(page: Page, storyId: string) {
   await page.evaluate(() => document.fonts.ready);
 }
 
+async function measureContentClip(page: Page): Promise<Clip | undefined> {
+  const clip = await page.evaluate((margin: ClipMargin) => {
+    const storybookChrome = new Set(["storybook-root", "storybook-docs"]);
+    const root = document.getElementById("storybook-root");
+    const portals = [...document.body.children].filter(
+      (element) =>
+        !storybookChrome.has(element.id) && !["SCRIPT", "STYLE"].includes(element.tagName),
+    );
+    const rects = [...(root?.children ?? []), ...portals]
+      .map((element) => element.getBoundingClientRect())
+      .filter((rect) => rect.width > 0 && rect.height > 0);
+    if (rects.length === 0) return null;
+
+    const pageWidth = document.documentElement.scrollWidth;
+    const pageHeight = document.documentElement.scrollHeight;
+    const left = Math.max(
+      0,
+      Math.floor(Math.min(...rects.map((rect) => rect.left)) + scrollX - margin.left),
+    );
+    const top = Math.max(
+      0,
+      Math.floor(Math.min(...rects.map((rect) => rect.top)) + scrollY - margin.top),
+    );
+    const right = Math.min(
+      pageWidth,
+      Math.ceil(Math.max(...rects.map((rect) => rect.right)) + scrollX + margin.right),
+    );
+    const bottom = Math.min(
+      pageHeight,
+      Math.ceil(Math.max(...rects.map((rect) => rect.bottom)) + scrollY + margin.bottom),
+    );
+    return { x: left, y: top, width: right - left, height: bottom - top };
+  }, CONTENT_MARGIN);
+  return clip ?? undefined;
+}
+
 const stories = readStories();
 
 for (const story of stories) {
@@ -39,7 +78,8 @@ for (const story of stories) {
     await page.clock.setFixedTime(FIXED_CLOCK);
     await page.goto(`/iframe.html?id=${story.id}&viewMode=story`);
     await waitForStoryToFinish(page, story.id);
-    await expect(page).toHaveScreenshot(baselineFileName(story), { fullPage: true });
+    const clip = await measureContentClip(page);
+    await expect(page).toHaveScreenshot(baselineFileName(story), { fullPage: true, clip });
   });
 }
 

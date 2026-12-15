@@ -101,7 +101,7 @@ npm run test:visual:docker
 npm run test:visual:update
 ```
 
-`test:visual:docker` compares the current Storybook build against the baselines. `test:visual:update` rewrites the baselines and removes screenshots for deleted stories.
+Each screenshot is cropped to the story's rendered content (including menus and dialogs portaled to `<body>`) with a 24px margin and 64px below for shadows; full-screen stories and modals keep the whole 1280×800 viewport. `test:visual:docker` compares the current Storybook build against the baselines. `test:visual:update` rewrites the baselines and removes screenshots for deleted stories.
 
 In CI, two checks guard the screenshots:
 
