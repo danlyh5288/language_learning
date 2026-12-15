@@ -1,17 +1,18 @@
 import {
   AudioModule,
-  createAudioPlayer,
   RecordingPresets,
   setAudioModeAsync,
   useAudioRecorder,
   useAudioRecorderState,
 } from "expo-audio";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { AlertCircle, Mic, Play, RotateCcw, Square } from "../components/icons";
 import { errorMessage, formatDuration } from "../format";
 import { colors, styles } from "../theme";
 import type { MobileWordRecord, PendingRecording } from "../data/types";
+import { useElapsedTimer } from "../hooks/useElapsedTimer";
+import { useRecordingPlayback } from "../hooks/useRecordingPlayback";
 
 export function AudioRecorderPanel({
   word,
@@ -29,39 +30,25 @@ export function AudioRecorderPanel({
     directory: "document",
   });
   const recorderState = useAudioRecorderState(audioRecorder);
-  const [elapsedMs, setElapsedMs] = useState(0);
   const [status, setStatus] = useState<"idle" | "recording" | "processing">("idle");
   const [recordingError, setRecordingError] = useState<string | null>(null);
-  const playerRef = useRef<ReturnType<typeof createAudioPlayer> | null>(null);
-  const startedAtRef = useRef(0);
+  const {
+    elapsedMs,
+    setElapsedMs,
+    restart: restartTimer,
+    readElapsed,
+  } = useElapsedTimer(status === "recording");
+  const playUri = useRecordingPlayback();
 
   const playbackUri = pendingRecording?.uri ?? word?.recordingUri ?? null;
   const hasRecording = Boolean(pendingRecording || word?.hasRecording);
   const displayDuration = pendingRecording?.durationMs ?? word?.audioDurationMs ?? 0;
   const activeBars = status === "recording" ? 8 + Math.round(((elapsedMs / 160) % 1) * 12) : 0;
 
-  useEffect(() => {
-    if (status !== "recording") return;
-    const timer = setInterval(() => setElapsedMs(Date.now() - startedAtRef.current), 160);
-    return () => clearInterval(timer);
-  }, [status]);
-
-  useEffect(
-    () => () => {
-      playerRef.current?.release();
-    },
-    [],
-  );
-
   function playRecording() {
     if (!playbackUri) return;
     try {
-      playerRef.current?.pause();
-      playerRef.current?.release();
-      const player = createAudioPlayer(playbackUri);
-      playerRef.current = player;
-      player.seekTo(0);
-      player.play();
+      playUri(playbackUri);
     } catch (caught) {
       setRecordingError(errorMessage(caught));
     }
@@ -75,8 +62,7 @@ export function AudioRecorderPanel({
       }
       await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
       await audioRecorder.prepareToRecordAsync();
-      startedAtRef.current = Date.now();
-      setElapsedMs(0);
+      restartTimer();
       setStatus("recording");
       await audioRecorder.record();
     } catch (caught) {
@@ -90,7 +76,7 @@ export function AudioRecorderPanel({
     try {
       setStatus("processing");
       await audioRecorder.stop();
-      const durationMs = Math.max(0, Date.now() - startedAtRef.current);
+      const durationMs = readElapsed();
       if (!audioRecorder.uri) return setRecordingError("录音为空，请重试");
       onPreview({ uri: audioRecorder.uri, durationMs, mimeType: "audio/m4a" });
       setElapsedMs(durationMs);

@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { Alert } from "react-native";
-import type { TagRecord, WordInput } from "../../../shared/types";
+import type { WordInput } from "../../../shared/types";
 import { filterWords } from "../../../shared/vocabulary";
 import type {
   MobileWordRecord,
@@ -9,6 +9,7 @@ import type {
   VocabularyRepositoryApi,
 } from "../data/types";
 import { errorMessage } from "../format";
+import { useVocabularyLibrary } from "../hooks/useVocabularyLibrary";
 import { WordDetailView } from "./WordDetailView";
 import { WordListView } from "./WordListView";
 
@@ -22,62 +23,21 @@ export function VocabularyScreen({
   repository: VocabularyRepositoryApi;
   recordingFiles: RecordingFileStore;
 }) {
-  const [allWords, setAllWords] = useState<MobileWordRecord[]>([]);
-  const [tags, setTags] = useState<TagRecord[]>([]);
   const [query, setQuery] = useState("");
   const [activeTagId, setActiveTagId] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>({ name: "list" });
-  const [selectedWord, setSelectedWord] = useState<MobileWordRecord | null>(null);
+  const [selectedWordId, setSelectedWordId] = useState<string | null>(null);
   const [draft, setDraft] = useState<WordInput>(emptyDraft);
   const [newTagName, setNewTagName] = useState("");
   const [pendingRecording, setPendingRecording] = useState<PendingRecording | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const mountedRef = useRef(true);
-
-  const loadData = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const { words: nextWords, tags: nextTags } = await repository.loadVocabulary();
-      if (!mountedRef.current) return;
-      setTags(nextTags);
-      setAllWords(nextWords);
-      setError(null);
-    } catch (caught) {
-      setError(errorMessage(caught));
-    } finally {
-      setIsLoading(false);
-    }
-  }, [repository]);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    void loadData();
-    return () => {
-      mountedRef.current = false;
-    };
-  }, [loadData]);
-
-  useEffect(
-    () =>
-      repository.subscribe?.(() => {
-        void loadData();
-      }),
-    [loadData, repository],
+  const { allWords, tags, isLoading, loadData } = useVocabularyLibrary(repository, setError);
+  const selectedWord = useMemo(
+    () => (selectedWordId ? (allWords.find((word) => word.id === selectedWordId) ?? null) : null),
+    [allWords, selectedWordId],
   );
-
-  useEffect(() => {
-    if (!selectedWord) return;
-    const fresh = allWords.find((word) => word.id === selectedWord.id);
-    if (!fresh) {
-      setSelectedWord(null);
-      setDraft(emptyDraft);
-      return;
-    }
-    setSelectedWord(fresh);
-  }, [allWords, selectedWord]);
 
   const words = useMemo(
     () => filterWords(allWords, { query, tagId: activeTagId }),
@@ -100,7 +60,7 @@ export function VocabularyScreen({
 
   async function clearDetailState() {
     await discardPendingRecording();
-    setSelectedWord(null);
+    setSelectedWordId(null);
     setDraft(emptyDraft);
     setNewTagName("");
     setMessage(null);
@@ -109,7 +69,7 @@ export function VocabularyScreen({
 
   function selectWord(word: MobileWordRecord) {
     void discardPendingRecording();
-    setSelectedWord(word);
+    setSelectedWordId(word.id);
     setDraft({ text: word.text, tagId: word.tagId, toneNote: word.toneNote });
     setMode({ name: "detail", isCreating: false });
     setMessage(null);
@@ -169,7 +129,7 @@ export function VocabularyScreen({
         saved = replacement.word;
       }
 
-      setSelectedWord(saved);
+      setSelectedWordId(saved.id);
       setDraft({ text: saved.text, tagId: saved.tagId, toneNote: saved.toneNote });
       setMode({ name: "detail", isCreating: false });
       setMessage("已保存");

@@ -28,6 +28,7 @@
     "version:bump": "node scripts/bump-version.mjs $npm_config_release",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
+    "lint": "oxlint && node lint/check-no-disable-directives.mjs",
     "prepare": "husky"
   },
   "dependencies": {
@@ -56,6 +57,7 @@
     "husky": "^9.1.7",
     "jsdom": "^31.2.0",
     "oxfmt": "^0.82.0",
+    "oxlint": "^1.98.0",
     "typescript": "^7.0.2",
     "vite": "^8.0.16",
     "vitest": "^5.1.2"

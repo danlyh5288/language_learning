@@ -1,11 +1,8 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { Cloud, RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
-import type { MonitorSnapshot } from "../../shared/types";
 import { summarizeHealthStatus } from "../../shared/vocabulary";
-import { api } from "../api";
-import { useAppStore, useAppStoreApi } from "../store";
-import { formatAppError } from "../utils/errors";
+import { useMonitorSnapshot } from "../hooks/useMonitorSnapshot";
+import { useAppStore } from "../store";
 import { CloudFeedback } from "./CloudFeedback";
 import { ModalShell } from "./ModalShell";
 
@@ -23,48 +20,11 @@ export function MonitorModal() {
 }
 
 function MonitorModalContent() {
-  const store = useAppStoreApi();
   const i18n = useAppStore((s) => s.i18n);
   const locale = useAppStore((s) => s.locale);
   const closeMonitorModal = useAppStore((s) => s.closeMonitorModal);
 
-  const [snapshot, setSnapshot] = useState<MonitorSnapshot | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const run = useCallback(
-    async (
-      unavailableMsg: string,
-      action: (monitor: NonNullable<typeof api.monitor>) => Promise<void>,
-    ) => {
-      if (!api.monitor) return setError(unavailableMsg);
-      setBusy(true);
-      setError(null);
-      setMessage(null);
-      try {
-        await action(api.monitor);
-      } catch (caught) {
-        setError(formatAppError(caught, store.getState().i18n));
-      } finally {
-        setBusy(false);
-      }
-    },
-    [store],
-  );
-
-  const refresh = useCallback(
-    () =>
-      run(store.getState().i18n.cloudMessages.diagnosticsUnavailable, async (monitor) => {
-        setSnapshot(await monitor.getSnapshot());
-        setMessage(store.getState().i18n.cloudMessages.diagnosticsRefreshed);
-      }),
-    [run, store],
-  );
-
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
+  const { snapshot, busy, message, error, refresh, submit } = useMonitorSnapshot();
 
   const overall = snapshot
     ? summarizeHealthStatus(snapshot.checks.map((check) => check.status))
@@ -134,17 +94,7 @@ function MonitorModalContent() {
           className="primary-button"
           type="button"
           disabled={busy || !snapshot}
-          onClick={() =>
-            void run(i18n.cloudMessages.diagnosticsSubmitUnavailable, async (monitor) => {
-              const current = snapshot ?? (await monitor.getSnapshot());
-              setSnapshot(current);
-              setMessage(
-                (await monitor.submitSnapshot(current)).accepted
-                  ? i18n.cloudMessages.diagnosticsSubmitted
-                  : i18n.cloudMessages.diagnosticsSkipped,
-              );
-            })
-          }
+          onClick={() => void submit()}
         >
           <Cloud size={15} />
           {busy ? i18n.monitor.submitting : i18n.monitor.submit}
