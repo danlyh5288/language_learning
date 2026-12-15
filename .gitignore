@@ -1,7 +1,6 @@
 node_modules/
 dist/
 dist-electron/
-functions/lib/
 release/
 build/icon.iconset/
 .npm-cache/

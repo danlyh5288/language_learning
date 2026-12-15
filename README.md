@@ -17,7 +17,7 @@
 - React + TypeScript + Vite for the renderer
 - `sql.js` for a local SQLite database file
 - `MediaRecorder` for browser-native audio capture
-- Firebase Auth, Firestore, Cloud Storage, and Cloud Functions for optional cloud sync support
+- Firebase Auth, Firestore, and Cloud Storage for optional cloud sync support (runs on the free Spark plan; no Cloud Functions)
 - Vitest + Testing Library for UI flow tests
 - Storybook + Playwright for component stories and visual regression screenshots
 
@@ -81,7 +81,6 @@ npm test -- --run
 npm run build
 npm run mobile:typecheck
 npm run mobile:test
-npm run build --workspace @pronunciation-vault/functions
 npm audit
 ```
 
@@ -134,40 +133,21 @@ Cloud sync is optional for local-only use. After a user signs in, the app initia
 - Mobile uses React Native Firebase and requires an Expo dev client or production custom build.
 - Firestore stores `users/{uid}/tags/{tagId}` and `users/{uid}/words/{wordId}` metadata.
 - Cloud Storage stores recordings under `recordings/{uid}/{wordId}/{recordingId}.{ext}`.
-- `users/{uid}/entitlements/cloudSync` is retained for future subscription features but does not gate sync access.
 - Firestore's offline behavior is used for text metadata; conflicts follow Firebase last-write-wins semantics.
 - Recording uploads use a local queue because Cloud Storage does not provide the same offline write queue as Firestore.
+- When a re-recording finishes uploading, the client points the word at the new file and then deletes the replaced Storage object.
 
 Firebase project files:
 
 - `firestore.rules` protects user-scoped vocabulary documents behind Auth ownership.
 - `storage.rules` protects recording files behind Auth ownership.
-- `functions/src/index.ts` contains Stripe entitlement webhook handling and old-recording cleanup.
 
 For desktop/Web builds, copy `.env.example` to `.env.local` and fill in the Firebase Web app config from Firebase Console. `.env.local` is ignored by Git.
 Enable the Email/Password sign-in provider in Firebase Auth and configure the verification email template. New email/password accounts receive a verification email after registration, but verification does not block cloud sync.
-Set `VITE_FIREBASE_FUNCTIONS_BASE_URL` only when the app should call a local emulator or custom Functions URL. Otherwise the app derives `https://us-central1-{projectId}.cloudfunctions.net`.
 
 ## Monitor / Service Health
 
-The developer diagnostics panel checks the optional cloud-sync chain and can submit sanitized health snapshots to OpenObserve through Cloud Functions.
-
-- `monitorHealth` is a public GET endpoint for Firebase Functions availability checks.
-- `monitorIngest` requires a Firebase ID token, recomputes an anonymous UID hash server-side, removes unapproved fields, and forwards the event to OpenObserve.
-- OpenObserve credentials must stay in Functions runtime configuration, never in the desktop or mobile app.
-- If OpenObserve is not configured, `monitorIngest` returns `{ accepted: false, reason: "not_configured" }` and the app continues normally.
-
-Optional Functions environment for OpenObserve:
-
-```bash
-OPENOBSERVE_ENDPOINT=https://your-openobserve-host
-OPENOBSERVE_ORG=default
-OPENOBSERVE_STREAM=pronunciation_vault_health
-OPENOBSERVE_USERNAME=your-openobserve-user
-OPENOBSERVE_PASSWORD=your-openobserve-password
-```
-
-Configure the OpenObserve stream retention to 7 days.
+The developer diagnostics panel checks the optional cloud-sync chain locally: Auth session, Firestore readability, Storage SDK state, and the recording upload queue. Snapshots stay on the device; the UID is only shown as a truncated hash.
 
 For mobile builds, download the Firebase native app config files and place them locally:
 

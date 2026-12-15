@@ -11,7 +11,7 @@ import {
   updateDoc,
   where,
 } from "@react-native-firebase/firestore";
-import { getStorage, putFile, ref } from "@react-native-firebase/storage";
+import { deleteObject, getStorage, putFile, ref } from "@react-native-firebase/storage";
 import {
   buildCloudVocabulary,
   cloudTagToRecord,
@@ -24,9 +24,11 @@ import {
   type CloudTagDocument,
   type CloudWordDocument,
 } from "../../../shared/firebaseSchema";
+import { createSerialRunner } from "../../../shared/serialRunner";
 import type { TagRecord, WordInput, WordListFilters } from "../../../shared/types";
 import {
   createId,
+  errorCode,
   errorMessage,
   filterWords,
   normalizeTagId,
@@ -38,6 +40,7 @@ import {
   getQueuedForWord,
   listQueued,
   markQueuedUploadError,
+  replaceQueuedForWord,
 } from "./cloudRecordingQueue";
 import { FirebaseMobileSession, requireMobileUid } from "./firebaseMobileSession";
 import type {
@@ -58,6 +61,7 @@ export class FirebaseVocabularyRepository implements VocabularyRepositoryApi {
   private readonly auth = getAuth();
   private readonly firestore = getFirestore();
   private readonly storage = getStorage();
+  private readonly runRecordingQueue = createSerialRunner(() => this.drainRecordingQueue());
   constructor(private readonly queueDb: VocabDatabase) {}
 
   subscribe(listener: RepositoryChangeListener): RepositoryUnsubscribe {
@@ -163,7 +167,7 @@ export class FirebaseVocabularyRepository implements VocabularyRepositoryApi {
     const uid = requireMobileUid(this.auth.currentUser);
     const id = `${uid}-${input.wordId}-${createId()}`;
     const old = await getQueuedForWord(this.queueDb, uid, input.wordId);
-    await enqueueUpload(this.queueDb, uid, {
+    await replaceQueuedForWord(this.queueDb, uid, {
       id,
       wordId: input.wordId,
       uri: input.uri,
@@ -184,17 +188,24 @@ export class FirebaseVocabularyRepository implements VocabularyRepositoryApi {
     };
   }
 
-  async processRecordingQueue(): Promise<void> {
+  processRecordingQueue(): Promise<void> {
+    return this.runRecordingQueue();
+  }
+
+  private async drainRecordingQueue(): Promise<void> {
     const uid = requireMobileUid(this.auth.currentUser);
     for (const upload of await listQueued(this.queueDb, uid)) {
       try {
         await putFile(ref(this.storage, String(upload.storage_path)), String(upload.local_uri), {
           contentType: String(upload.mime_type),
         });
+        const storagePath = String(upload.storage_path);
+        const wordRef = doc(this.firestore, `${userWordsPath(uid)}/${String(upload.word_id)}`);
+        const replacedPath = await this.readRecordingPath(wordRef);
         const now = new Date().toISOString();
-        await updateDoc(doc(this.firestore, `${userWordsPath(uid)}/${String(upload.word_id)}`), {
+        await updateDoc(wordRef, {
           recording: {
-            storagePath: String(upload.storage_path),
+            storagePath,
             mimeType: String(upload.mime_type),
             durationMs: Number(upload.duration_ms),
             uploadedAt: now,
@@ -202,6 +213,9 @@ export class FirebaseVocabularyRepository implements VocabularyRepositoryApi {
           updatedAt: now,
         });
         await deleteQueuedUpload(this.queueDb, uid, String(upload.id));
+        if (replacedPath && replacedPath !== storagePath) {
+          await this.deleteReplacedRecording(replacedPath);
+        }
       } catch (caught) {
         await markQueuedUploadError(
           this.queueDb,
@@ -285,6 +299,27 @@ export class FirebaseVocabularyRepository implements VocabularyRepositoryApi {
       { libraryInitialized: true, updatedAt: new Date().toISOString() },
       { merge: true },
     );
+  }
+
+  private async readRecordingPath(wordRef: ReturnType<typeof doc>): Promise<string | null> {
+    try {
+      const data = (await getDoc(wordRef)).data() as CloudWordDocument | undefined;
+      return data?.recording?.storagePath ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async deleteReplacedRecording(storagePath: string): Promise<void> {
+    try {
+      await deleteObject(ref(this.storage, storagePath));
+    } catch (caught) {
+      if (errorCode(caught) === "storage/object-not-found") return;
+      console.warn("Failed to delete replaced cloud recording", {
+        storagePath,
+        error: errorMessage(caught),
+      });
+    }
   }
 
   private activeDocs(path: string) {

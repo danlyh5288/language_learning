@@ -5,8 +5,7 @@
   "description": "Local pronunciation vocabulary tool for language learning.",
   "author": "danlyh5288",
   "workspaces": [
-    "mobile",
-    "functions"
+    "mobile"
   ],
   "main": "dist-electron/electron/main.js",
   "scripts": {
@@ -20,7 +19,6 @@
     "mobile:android": "npm run android --workspace @pronunciation-vault/mobile",
     "mobile:typecheck": "npm run typecheck --workspace @pronunciation-vault/mobile",
     "mobile:test": "npm run test --workspace @pronunciation-vault/mobile",
-    "functions:build": "npm run build --workspace @pronunciation-vault/functions",
     "preview": "vite preview --host 127.0.0.1",
     "storybook": "storybook dev -p 6006 --no-open",
     "storybook:build": "storybook build --quiet --output-dir storybook-static",

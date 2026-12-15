@@ -37,7 +37,6 @@ import type {
   CloudSyncChangeListener,
   CloudSyncStatus,
   CloudSyncUnsubscribe,
-  MonitorSnapshot,
   RecordingSaveInput,
   TagRecord,
   VocabApi,
@@ -57,8 +56,13 @@ import {
   setCloudMode,
 } from "./cloud/firebaseRuntime";
 import { importLocalLibrary, processRecordingQueue } from "./cloud/librarySync";
-import { getMonitorSnapshot, submitMonitorSnapshot } from "./cloud/monitorService";
-import { countQueued, getQueuedForWord, listQueued, putQueued } from "./cloud/recordingUploadQueue";
+import { getMonitorSnapshot } from "./cloud/monitorService";
+import {
+  countQueued,
+  getQueuedForWord,
+  listQueued,
+  replaceQueuedForWord,
+} from "./cloud/recordingUploadQueue";
 
 const previewUrls = new Map<string, string>();
 
@@ -138,7 +142,6 @@ export function createFirebaseAwareApi(localApi: VocabApi): VocabApi {
     },
     monitor: {
       getSnapshot: () => getMonitorSnapshot(),
-      submitSnapshot: (snapshot: MonitorSnapshot) => submitMonitorSnapshot(snapshot),
     },
   };
 }
@@ -337,7 +340,7 @@ class FirebaseCloudApi {
     const uid = requireUid((await getRuntime()).auth.currentUser);
     const uploadId = createId();
     const now = new Date().toISOString();
-    await putQueued(uid, {
+    await replaceQueuedForWord(uid, {
       id: `${uid}-${input.wordId}-${uploadId}`,
       wordId: input.wordId,
       blob: new Blob([input.audioBuffer], { type: input.mimeType }),

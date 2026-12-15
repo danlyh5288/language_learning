@@ -48,6 +48,15 @@ export const putQueued = (uid: string, upload: QueuedUpload) =>
     await idbReq(store.put({ ...upload, uid }));
   });
 
+export const replaceQueuedForWord = (uid: string, upload: QueuedUpload) =>
+  withQueueStore("readwrite", undefined, async (store) => {
+    await idbReq(store.put({ ...upload, uid }));
+    const keys = await idbReq(store.index("uid_wordId").getAllKeys([uid, upload.wordId]));
+    for (const key of keys) {
+      if (key !== upload.id) await idbReq(store.delete(key));
+    }
+  });
+
 export const listQueued = (uid: string) =>
   withQueueStore<QueuedUpload[]>("readonly", [], (store) =>
     idbReq(store.index("uid").getAll(uid) as IDBRequest<StoredUpload[]>),

@@ -25,7 +25,6 @@ export type FirebaseRuntime = {
   auth: Auth;
   db: Firestore;
   storage: FirebaseStorage;
-  functionsBaseUrl: string;
 };
 
 let runtimePromise: Promise<FirebaseRuntime> | null = null;
@@ -41,7 +40,6 @@ export const getRuntime = (): Promise<FirebaseRuntime> =>
   (runtimePromise ??= Promise.resolve().then(() => {
     const config = getFirebaseWebConfig();
     const app = initializeApp(config);
-    const configuredUrl = import.meta.env.VITE_FIREBASE_FUNCTIONS_BASE_URL?.trim();
     return {
       app,
       auth: getAuth(app),
@@ -49,9 +47,6 @@ export const getRuntime = (): Promise<FirebaseRuntime> =>
       db: initializeFirestore(app, {
         localCache: persistentLocalCache({ tabManager: persistentSingleTabManager(undefined) }),
       }),
-      functionsBaseUrl: configuredUrl
-        ? configuredUrl.replace(/\/+$/, "")
-        : `https://us-central1-${config.projectId}.cloudfunctions.net`,
     };
   }));
 

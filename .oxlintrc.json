@@ -5,7 +5,7 @@
   "options": {
     "respectEslintDisableDirectives": false
   },
-  "ignorePatterns": ["dist/**", "dist-electron/**", "release/**", "functions/lib/**"],
+  "ignorePatterns": ["dist/**", "dist-electron/**", "release/**"],
   "rules": {
     "react/set-state-in-effect": "error",
     "project/no-comments": "error",

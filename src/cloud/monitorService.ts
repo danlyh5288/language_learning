@@ -5,7 +5,6 @@ import type {
   HealthService,
   HealthStatus,
   MonitorSnapshot,
-  MonitorSubmitResult,
 } from "../../shared/types";
 import { errorCode, errorMessage } from "../../shared/vocabulary";
 import { getActiveAuthUser, getRuntime, isCloudModeEnabled } from "./firebaseRuntime";
@@ -70,16 +69,6 @@ export async function getMonitorSnapshot(): Promise<MonitorSnapshot> {
       }
       return { status: "ok", message: "Storage SDK is initialized; no queued recording uploads" };
     }),
-    await timedCheck("functions", async () => {
-      const res = await fetchWithTimeout(`${(await getRuntime()).functionsBaseUrl}/monitorHealth`);
-      return res.ok
-        ? { status: "ok", message: "monitorHealth responded" }
-        : {
-            status: res.status >= 500 ? "down" : "degraded",
-            message: `monitorHealth returned HTTP ${res.status}`,
-            errorCode: `http-${res.status}`,
-          };
-    }),
     queueCheck(pending, failed),
   ];
 
@@ -95,24 +84,6 @@ export async function getMonitorSnapshot(): Promise<MonitorSnapshot> {
     failedRecordingUploads: failed,
     checks,
   };
-}
-
-export async function submitMonitorSnapshot(
-  snapshot: MonitorSnapshot,
-): Promise<MonitorSubmitResult> {
-  const { auth, functionsBaseUrl } = await getRuntime();
-  const user = await getActiveAuthUser(auth);
-  if (!user) throw new Error("请先登录后再上报诊断");
-  const res = await fetchWithTimeout(`${functionsBaseUrl}/monitorIngest`, {
-    method: "POST",
-    headers: {
-      authorization: `Bearer ${await user.getIdToken(false)}`,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify(snapshot),
-  });
-  if (!res.ok) throw new Error(`诊断上报失败：HTTP ${res.status}`);
-  return res.json().catch(() => ({ accepted: true })) as Promise<MonitorSubmitResult>;
 }
 
 async function timedCheck(
@@ -173,20 +144,6 @@ function queueCheck(pending: number, failed: number): HealthCheckResult {
     message: "recording upload queue is empty",
     errorCode: null,
   };
-}
-
-async function fetchWithTimeout(
-  url: string,
-  init: RequestInit = {},
-  timeoutMs = 8000,
-): Promise<Response> {
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, { ...init, signal: controller.signal });
-  } finally {
-    window.clearTimeout(timeout);
-  }
 }
 
 async function hashUid(uid: string): Promise<string> {

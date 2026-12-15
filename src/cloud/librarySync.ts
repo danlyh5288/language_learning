@@ -1,5 +1,5 @@
-import { doc, setDoc, updateDoc } from "firebase/firestore";
-import { ref, uploadBytes } from "firebase/storage";
+import { doc, getDoc, setDoc, updateDoc, type DocumentReference } from "firebase/firestore";
+import { deleteObject, ref, uploadBytes, type FirebaseStorage } from "firebase/storage";
 import {
   extensionForMimeType,
   recordingStoragePath,
@@ -8,10 +8,11 @@ import {
   type CloudTagDocument,
   type CloudWordDocument,
 } from "../../shared/firebaseSchema";
+import { createSerialRunner } from "../../shared/serialRunner";
 import type { VocabApi } from "../../shared/types";
-import { createId, errorMessage } from "../../shared/vocabulary";
+import { createId, errorCode, errorMessage } from "../../shared/vocabulary";
 import { getRuntime } from "./firebaseRuntime";
-import { deleteQueued, listQueued, putQueued } from "./recordingUploadQueue";
+import { deleteQueued, listQueued, putQueued, type QueuedUpload } from "./recordingUploadQueue";
 
 export async function importLocalLibrary(localApi: VocabApi, uid: string): Promise<void> {
   const { db, storage } = await getRuntime();
@@ -79,16 +80,31 @@ export async function importLocalLibrary(localApi: VocabApi, uid: string): Promi
   );
 }
 
-export async function processRecordingQueue(uid: string): Promise<void> {
+const queueRunners = new Map<string, () => Promise<void>>();
+
+export function processRecordingQueue(uid: string): Promise<void> {
+  let runner = queueRunners.get(uid);
+  if (!runner) {
+    runner = createSerialRunner(() => drainRecordingQueue(uid));
+    queueRunners.set(uid, runner);
+  }
+  return runner();
+}
+
+const byCreatedAt = (a: QueuedUpload, b: QueuedUpload) => a.createdAt.localeCompare(b.createdAt);
+
+async function drainRecordingQueue(uid: string): Promise<void> {
   if (!navigator.onLine) return;
   const { db, storage } = await getRuntime();
-  for (const upload of await listQueued(uid)) {
+  for (const upload of (await listQueued(uid)).sort(byCreatedAt)) {
     try {
       await uploadBytes(ref(storage, upload.storagePath), upload.blob, {
         contentType: upload.mimeType,
       });
+      const wordRef = doc(db, userWordsPath(uid), upload.wordId);
+      const replacedPath = await readRecordingPath(wordRef);
       const now = new Date().toISOString();
-      await updateDoc(doc(db, userWordsPath(uid), upload.wordId), {
+      await updateDoc(wordRef, {
         recording: {
           storagePath: upload.storagePath,
           mimeType: upload.mimeType,
@@ -98,6 +114,9 @@ export async function processRecordingQueue(uid: string): Promise<void> {
         updatedAt: now,
       });
       await deleteQueued(uid, upload.id);
+      if (replacedPath && replacedPath !== upload.storagePath) {
+        await deleteReplacedRecording(storage, replacedPath);
+      }
     } catch (caught) {
       await putQueued(uid, {
         ...upload,
@@ -105,6 +124,30 @@ export async function processRecordingQueue(uid: string): Promise<void> {
         updatedAt: new Date().toISOString(),
       });
     }
+  }
+}
+
+async function readRecordingPath(wordRef: DocumentReference): Promise<string | null> {
+  try {
+    const data = (await getDoc(wordRef)).data() as CloudWordDocument | undefined;
+    return data?.recording?.storagePath ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function deleteReplacedRecording(
+  storage: FirebaseStorage,
+  storagePath: string,
+): Promise<void> {
+  try {
+    await deleteObject(ref(storage, storagePath));
+  } catch (caught) {
+    if (errorCode(caught) === "storage/object-not-found") return;
+    console.warn("Failed to delete replaced cloud recording", {
+      storagePath,
+      error: errorMessage(caught),
+    });
   }
 }
 

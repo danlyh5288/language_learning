@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  cloudSyncEntitlementPath,
   cloudWordToRecord,
   normalizeCloudDate,
   recordingStoragePath,
@@ -13,7 +12,6 @@ describe("Firebase schema helpers", () => {
   it("builds user-scoped Firestore and Storage paths", () => {
     expect(userTagsPath("user-1")).toBe("users/user-1/tags");
     expect(userWordsPath("user-1")).toBe("users/user-1/words");
-    expect(cloudSyncEntitlementPath("user-1")).toBe("users/user-1/entitlements/cloudSync");
     expect(recordingStoragePath("user-1", "word-1", "recording-1", "m4a")).toBe(
       "recordings/user-1/word-1/recording-1.m4a",
     );
