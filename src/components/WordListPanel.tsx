@@ -2,6 +2,7 @@ import { AlertCircle, Plus, Search, X } from "lucide-react";
 import { useMemo } from "react";
 import { filterWords } from "../../shared/vocabulary";
 import { useListAudioPlayer } from "../hooks/useListAudioPlayer";
+import { useWordListVirtualizer } from "../hooks/useWordListVirtualizer";
 import { selectSelectedWordId, useAppStore } from "../store";
 import { WordRow } from "./WordRow";
 
@@ -24,6 +25,11 @@ export function WordListPanel() {
     () => filterWords(allWords, { query, tagId: activeTagId }),
     [activeTagId, allWords, query],
   );
+  const { scrollRef, virtualRows, totalSize, measureElement } = useWordListVirtualizer(words, {
+    query,
+    tagId: activeTagId,
+  });
+  const windowOffset = virtualRows[0]?.start ?? 0;
 
   return (
     <section className="word-column" aria-label={i18n.list.ariaLabel}>
@@ -69,7 +75,7 @@ export function WordListPanel() {
         </div>
       ) : null}
 
-      <div className="word-list">
+      <div className="word-list" ref={scrollRef}>
         {words.length === 0 ? (
           <div className="empty-list">
             <p>{i18n.list.noMatches}</p>
@@ -78,17 +84,23 @@ export function WordListPanel() {
             </button>
           </div>
         ) : (
-          words.map((word) => (
-            <WordRow
-              i18n={i18n}
-              key={word.id}
-              word={word}
-              selected={selectedWordId === word.id}
-              playing={playingWordId === word.id}
-              onSelect={() => openWord(word.id)}
-              onPlay={() => void playWordRecording(word)}
-            />
-          ))
+          <div className="word-list-track" style={{ height: totalSize, paddingTop: windowOffset }}>
+            {virtualRows.map((virtualRow) => {
+              const word = words[virtualRow.index];
+              return (
+                <div key={virtualRow.key} data-index={virtualRow.index} ref={measureElement}>
+                  <WordRow
+                    i18n={i18n}
+                    word={word}
+                    selected={selectedWordId === word.id}
+                    playing={playingWordId === word.id}
+                    onSelect={() => openWord(word.id)}
+                    onPlay={() => void playWordRecording(word)}
+                  />
+                </div>
+              );
+            })}
+          </div>
         )}
       </div>
     </section>
