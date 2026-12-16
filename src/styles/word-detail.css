@@ -130,6 +130,7 @@
 }
 
 .audio-surface {
+  position: relative;
   display: grid;
   gap: 12px;
   margin-top: 2px;
@@ -163,19 +164,61 @@
   border-radius: 999px;
   font-size: 12px !important;
 }
+.audio-slot {
+  --audio-slot-height: 42px;
+  --skeleton-tone: color-mix(in oklab, var(--text) 10%, #f7faf8);
+  --skeleton-highlight: color-mix(in oklab, var(--text) 3%, #ffffff);
+  height: var(--audio-slot-height);
+}
 .audio-player {
+  display: block;
   width: 100%;
-  height: 38px;
+  height: 100%;
 }
 .audio-placeholder {
   display: grid;
-  min-height: 42px;
+  height: 100%;
   place-items: center;
   color: var(--faint);
   background: #ffffff;
   border: 1px dashed var(--border-strong);
   border-radius: var(--radius);
   font-size: 13px;
+}
+.audio-skeleton {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background-color: var(--skeleton-tone);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .audio-slot[aria-busy="true"] .audio-skeleton {
+    background-image: linear-gradient(
+      110deg,
+      transparent 25%,
+      var(--skeleton-highlight) 50%,
+      transparent 75%
+    );
+    background-size: 200% 100%;
+    animation: audio-skeleton-shimmer 1.4s linear infinite;
+  }
+}
+@media (forced-colors: active) {
+  .audio-slot[aria-busy="true"] {
+    --skeleton-tone: GrayText;
+    --skeleton-highlight: GrayText;
+  }
+  .audio-slot[aria-busy="true"] .audio-skeleton {
+    forced-color-adjust: none;
+  }
+}
+@keyframes audio-skeleton-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
 }
 
 .recorder {

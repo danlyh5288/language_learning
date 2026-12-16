@@ -13,9 +13,14 @@ import {
 } from "lucide-react";
 import type { Locale } from "../i18n";
 import { useAppStore } from "../store";
+import { APP_VERSION, formatAppVersion } from "../utils/appVersion";
 import { CloudFeedback } from "./CloudFeedback";
 
-export function AccountMenu() {
+export type AccountMenuProps = {
+  appVersion?: string;
+};
+
+export function AccountMenu({ appVersion = APP_VERSION }: AccountMenuProps) {
   const i18n = useAppStore((s) => s.i18n);
   const locale = useAppStore((s) => s.locale);
   const status = useAppStore((s) => s.cloudStatus);
@@ -178,6 +183,12 @@ export function AccountMenu() {
                 </DropdownMenu.Item>
               </>
             ) : null}
+
+            <DropdownMenu.Separator className="account-menu-separator" />
+            <div className="account-menu-version">
+              <span>{i18n.account.version}</span>
+              <span>{formatAppVersion(appVersion)}</span>
+            </div>
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>

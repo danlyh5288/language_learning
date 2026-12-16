@@ -7,6 +7,7 @@ import type {
 } from "../shared/types";
 import { createLocalCloudStatus } from "../shared/vocabulary";
 import { createPreviewApi } from "./previewApi";
+import { APP_VERSION } from "./utils/appVersion";
 
 const CLOUD_MODE_KEY = "pronunciation-vault-cloud-mode";
 const baseApi = window.vocabApi ?? createPreviewApi();
@@ -93,7 +94,7 @@ function localMonitorSnapshot(): MonitorSnapshot {
 
   return {
     schemaVersion: 1,
-    appVersion: import.meta.env.VITE_APP_VERSION?.trim() || "dev",
+    appVersion: APP_VERSION,
     platform: window.vocabApi ? "electron" : "web",
     checkedAt,
     mode: "local",
