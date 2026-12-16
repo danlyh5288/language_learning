@@ -7,6 +7,7 @@ import type {
   MonitorSnapshot,
 } from "../../shared/types";
 import { errorCode, errorMessage } from "../../shared/vocabulary";
+import { APP_VERSION } from "../utils/appVersion";
 import { getActiveAuthUser, getRuntime, isCloudModeEnabled } from "./firebaseRuntime";
 import { listQueued } from "./recordingUploadQueue";
 
@@ -74,7 +75,7 @@ export async function getMonitorSnapshot(): Promise<MonitorSnapshot> {
 
   return {
     schemaVersion: 1,
-    appVersion: import.meta.env.VITE_APP_VERSION?.trim() || "dev",
+    appVersion: APP_VERSION,
     platform: window.vocabApi ? "electron" : "web",
     checkedAt,
     mode: isCloudModeEnabled() && uid ? "cloud" : "local",

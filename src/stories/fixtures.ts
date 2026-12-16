@@ -1,6 +1,7 @@
 import type { CloudSyncStatus, CloudUser, TagRecord, WordRecord } from "../../shared/types";
 
 const FIXTURE_TIMESTAMP = "2026-01-15T09:30:00.000Z";
+export const fixtureAppVersion = "0.1.9";
 
 export const fixtureTags: TagRecord[] = [
   { id: "tag-daily", name: "Daily phrases", color: "#2563eb", wordCount: 2 },

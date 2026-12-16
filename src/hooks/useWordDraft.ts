@@ -7,12 +7,17 @@ import { formatAppError } from "../utils/errors";
 export type PendingRecording = { blob: Blob; durationMs: number; url: string };
 
 const emptyDraft: WordInput = { text: "", tagId: null, toneNote: "" };
+const defaultLoadPlaybackUrl = (wordId: string) => api.recordings.getPlaybackUrl(wordId);
 
 function draftFromWord(word: WordRecord | null): WordInput {
   return word ? { text: word.text, tagId: word.tagId, toneNote: word.toneNote } : emptyDraft;
 }
 
-export function useWordDraft(selectedWord: WordRecord | null, isCreating: boolean) {
+export function useWordDraft(
+  selectedWord: WordRecord | null,
+  isCreating: boolean,
+  loadPlaybackUrl: (wordId: string) => Promise<string | null> = defaultLoadPlaybackUrl,
+) {
   const store = useAppStoreApi();
   const allWords = useAppStore((s) => s.allWords);
 
@@ -37,22 +42,27 @@ export function useWordDraft(selectedWord: WordRecord | null, isCreating: boolea
   useEffect(() => {
     if (!savedRecordingKey || !savedRecordingWordId) return;
     let cancelled = false;
-    api.recordings.getPlaybackUrl(savedRecordingWordId).then(
+    loadPlaybackUrl(savedRecordingWordId).then(
       (url) => {
         if (!cancelled) setFetchedPlayback({ key: savedRecordingKey, url });
       },
       (caught) => {
-        if (!cancelled) setError(formatAppError(caught, store.getState().i18n));
+        if (!cancelled) {
+          setFetchedPlayback({ key: savedRecordingKey, url: null });
+          setError(formatAppError(caught, store.getState().i18n));
+        }
       },
     );
     return () => {
       cancelled = true;
     };
-  }, [savedRecordingKey, savedRecordingWordId, store]);
+  }, [loadPlaybackUrl, savedRecordingKey, savedRecordingWordId, store]);
 
+  const hasCurrentFetchedPlayback =
+    savedRecordingKey !== null && fetchedPlayback?.key === savedRecordingKey;
+  const isLoadingPlayback = savedRecordingKey !== null && !hasCurrentFetchedPlayback;
   const playbackUrl =
-    pendingRecording?.url ??
-    (savedRecordingKey && fetchedPlayback?.key === savedRecordingKey ? fetchedPlayback.url : null);
+    pendingRecording?.url ?? (hasCurrentFetchedPlayback ? fetchedPlayback.url : null);
 
   useEffect(
     () => () => {
@@ -149,6 +159,7 @@ export function useWordDraft(selectedWord: WordRecord | null, isCreating: boolea
     setNewTagName,
     pendingRecording,
     playbackUrl,
+    isLoadingPlayback,
     isSaving,
     message,
     error,

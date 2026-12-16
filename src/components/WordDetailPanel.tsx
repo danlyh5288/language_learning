@@ -6,7 +6,11 @@ import { selectSelectedWord, useAppStore } from "../store";
 import { AudioRecorder } from "./AudioRecorder";
 import { TagSelect } from "./TagSelect";
 
-export function WordDetailPanel() {
+export type WordDetailPanelProps = {
+  loadPlaybackUrl?: (wordId: string) => Promise<string | null>;
+};
+
+export function WordDetailPanel({ loadPlaybackUrl }: WordDetailPanelProps) {
   const i18n = useAppStore((s) => s.i18n);
   const editorTarget = useAppStore((s) => s.editorTarget);
   const editorSessionId = useAppStore((s) => s.editorSessionId);
@@ -34,6 +38,7 @@ export function WordDetailPanel() {
       key={editorSessionId}
       selectedWord={selectedWord}
       isCreating={editorTarget.mode === "create"}
+      loadPlaybackUrl={loadPlaybackUrl}
     />
   );
 }
@@ -41,13 +46,15 @@ export function WordDetailPanel() {
 function WordDetailForm({
   selectedWord,
   isCreating,
+  loadPlaybackUrl,
 }: {
   selectedWord: WordRecord | null;
   isCreating: boolean;
+  loadPlaybackUrl?: (wordId: string) => Promise<string | null>;
 }) {
   const i18n = useAppStore((s) => s.i18n);
   const tags = useAppStore((s) => s.tags);
-  const editor = useWordDraft(selectedWord, isCreating);
+  const editor = useWordDraft(selectedWord, isCreating, loadPlaybackUrl);
 
   return (
     <section className="detail-panel" aria-label={i18n.detail.ariaLabel}>
@@ -150,11 +157,18 @@ function WordDetailForm({
           ) : null}
         </div>
 
-        {editor.playbackUrl ? (
-          <audio className="audio-player" controls src={editor.playbackUrl} />
-        ) : (
-          <div className="audio-placeholder">{i18n.detail.audioPlaceholder}</div>
-        )}
+        <div className="audio-slot" aria-busy={editor.isLoadingPlayback || undefined}>
+          {editor.isLoadingPlayback ? (
+            <div className="audio-skeleton" aria-hidden="true" />
+          ) : editor.playbackUrl ? (
+            <audio className="audio-player" controls src={editor.playbackUrl} />
+          ) : (
+            <div className="audio-placeholder">{i18n.detail.audioPlaceholder}</div>
+          )}
+        </div>
+        <span className="sr-only" role="status">
+          {editor.isLoadingPlayback ? i18n.detail.loadingRecording : ""}
+        </span>
 
         <AudioRecorder
           i18n={i18n}

@@ -25,6 +25,13 @@ export const EditingWordWithRecording: Story = {
   },
 };
 
+export const LoadingRecording: Story = {
+  args: {
+    loadPlaybackUrl: () => new Promise<string | null>(() => undefined),
+  },
+  parameters: EditingWordWithRecording.parameters,
+};
+
 export const EditingUntaggedWord: Story = {
   parameters: {
     appState: { ...library, editorTarget: { mode: "edit", wordId: "word-5" }, editorSessionId: 1 },

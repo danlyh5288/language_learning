@@ -1,13 +1,19 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, within } from "storybook/test";
 import { withFrame } from "../stories/decorators";
-import { fixtureUnverifiedUser, localCloudStatus, syncedCloudStatus } from "../stories/fixtures";
+import {
+  fixtureAppVersion,
+  fixtureUnverifiedUser,
+  localCloudStatus,
+  syncedCloudStatus,
+} from "../stories/fixtures";
 import { AccountMenu } from "./AccountMenu";
 
 const meta = {
   title: "Components/AccountMenu",
   component: AccountMenu,
   decorators: [withFrame({ display: "flex", flexDirection: "column", width: 236, height: 560 })],
+  args: { appVersion: fixtureAppVersion },
   parameters: { appState: { cloudStatus: localCloudStatus } },
 } satisfies Meta<typeof AccountMenu>;
 
