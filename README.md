@@ -79,10 +79,27 @@ Run checks:
 npm run typecheck
 npm test -- --run
 npm run build
+npm run test:e2e
 npm run mobile:typecheck
 npm run mobile:test
 npm audit
 ```
+
+## End-to-End Tests
+
+```bash
+npm run test:e2e
+```
+
+This builds the app and drives the real Electron window with Playwright, covering the UI, IPC, SQLite persistence, and recording files. Every test starts with its own temporary `userData` directory, so your local library is never touched. Recordings use Chromium's fake microphone.
+
+Full-page screenshots in `e2e/__screenshots__/` are only compared in CI, on a pinned macOS runner, and are skipped locally. After an intended visual change, regenerate them on your branch and review the images in the PR:
+
+```bash
+gh workflow run e2e-screenshots-update.yml --ref <branch>
+```
+
+When the `E2E` check fails, download the `e2e-report` artifact for the Playwright report, screenshot diffs, and traces.
 
 ## Storybook and Visual Regression
 

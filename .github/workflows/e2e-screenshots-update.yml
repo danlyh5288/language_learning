@@ -1,0 +1,54 @@
+name: Update E2E screenshots
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: e2e-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  update:
+    name: Regenerate E2E screenshots
+    if: github.ref != 'refs/heads/main'
+    runs-on: macos-15
+    env:
+      E2E_SCREENSHOTS: "1"
+
+    steps:
+      - name: Check out branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Ensure the Electron binary is installed
+        run: npx electron --version
+
+      - name: Regenerate screenshots
+        run: npm run test:e2e -- screenshots.e2e.ts --update-snapshots=all
+
+      - name: Commit updated screenshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add --all e2e/__screenshots__
+          if git diff --cached --quiet; then
+            echo "Screenshots are unchanged"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "test(e2e): update screenshots"
+          git push
+          gh workflow run ci.yml --ref "$GITHUB_REF_NAME"

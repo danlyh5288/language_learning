@@ -7,7 +7,7 @@ export default defineConfig({
   snapshotPathTemplate: "{testDir}/__screenshots__/{arg}{ext}",
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
-  workers: 1,
+  workers: process.env.CI ? 1 : 4,
   reporter: [["list"], ["html", { outputFolder: "../playwright-report", open: "never" }]],
   expect: {
     toHaveScreenshot: { maxDiffPixels: 100, threshold: 0.1 },
