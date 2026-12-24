@@ -1,4 +1,4 @@
-import { addWord, recordClip, saveWord, wordRow } from "./actions";
+import { addWord, deleteOpenWord, recordClip, saveWord, wordRow } from "./actions";
 import { expect, test } from "./fixtures";
 
 test("saves a recording that still plays after a restart", async ({ vault }) => {
@@ -30,8 +30,7 @@ test("replaces the old recording file and removes it with the word", async ({ va
   expect(vault.recordingFiles()).toHaveLength(1);
   expect(vault.recordingFiles()).not.toContain(original);
 
-  page.once("dialog", (dialog) => void dialog.accept());
-  await page.getByRole("button", { name: "Delete word" }).click();
+  await deleteOpenWord(page, "accept");
   await expect(wordRow(page, "辰光")).toHaveCount(0);
   expect(vault.recordingFiles()).toEqual([]);
 });

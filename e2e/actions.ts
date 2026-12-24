@@ -44,7 +44,15 @@ export async function seedLibrary(page: Page, words: SeedWord[]) {
 
 export async function recordClip(page: Page, buttonName: "Record" | "Record again") {
   await page.getByRole("button", { name: buttonName, exact: true }).click();
+  const stopButton = page.getByRole("button", { name: "Stop", exact: true });
+  await expect(stopButton).toBeVisible();
   await expect(page.locator(".recorder .timer")).toHaveText(/^0:0[1-9]$/);
-  await page.getByRole("button", { name: "Stop", exact: true }).click();
-  await expect(page.getByText("Pending save", { exact: true })).toBeVisible();
+  await stopButton.click();
+  await expect(page.getByText(/^New recording 0:0[1-9]$/)).toBeVisible();
+}
+
+export async function deleteOpenWord(page: Page, answer: "accept" | "dismiss") {
+  const answered = page.waitForEvent("dialog").then((dialog) => dialog[answer]());
+  await page.getByRole("button", { name: "Delete word" }).click();
+  await answered;
 }

@@ -19,6 +19,7 @@ export type Vault = {
 };
 
 const repoRoot = join(__dirname, "..");
+const STARTUP_TIMEOUT_MS = 10_000;
 
 function launchEnvironment(): Record<string, string> {
   const inherited = Object.entries(process.env).filter(
@@ -66,9 +67,9 @@ class VaultSession implements Vault {
     try {
       await assertIsolated(app, this.userDataDir);
       await app.context().tracing.start({ screenshots: true, snapshots: true });
-      const page = await app.firstWindow();
+      const page = await app.firstWindow({ timeout: STARTUP_TIMEOUT_MS });
       this.running = { app, page };
-      await page.locator(".app-shell").waitFor();
+      await page.locator(".app-shell").waitFor({ timeout: STARTUP_TIMEOUT_MS });
     } catch (error) {
       if (!this.running) await app.close();
       throw error;

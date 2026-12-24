@@ -1,4 +1,4 @@
-import { addWord, wordRow } from "./actions";
+import { addWord, deleteOpenWord, wordRow } from "./actions";
 import { expect, test } from "./fixtures";
 
 test("keeps created and edited words after a restart", async ({ vault }) => {
@@ -16,16 +16,14 @@ test("keeps created and edited words after a restart", async ({ vault }) => {
 });
 
 test("deletes a word only after confirmation", async ({ vault }) => {
-  const { page } = vault;
-  await addWord(page, { text: "辰光" });
+  await addWord(vault.page, { text: "辰光" });
+  await deleteOpenWord(vault.page, "dismiss");
+  await vault.restart();
+  await expect(wordRow(vault.page, "辰光")).toBeVisible();
 
-  page.once("dialog", (dialog) => void dialog.dismiss());
-  await page.getByRole("button", { name: "Delete word" }).click();
-  await expect(wordRow(page, "辰光")).toBeVisible();
-
-  page.once("dialog", (dialog) => void dialog.accept());
-  await page.getByRole("button", { name: "Delete word" }).click();
-  await expect(wordRow(page, "辰光")).toHaveCount(0);
+  await wordRow(vault.page, "辰光").click();
+  await deleteOpenWord(vault.page, "accept");
+  await expect(wordRow(vault.page, "辰光")).toHaveCount(0);
 
   await vault.restart();
   await expect(vault.page.getByText("0 words", { exact: true })).toBeVisible();
