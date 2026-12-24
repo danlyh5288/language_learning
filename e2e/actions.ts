@@ -14,12 +14,16 @@ export function wordRow(page: Page, text: string) {
     .filter({ has: page.locator("strong").getByText(text, { exact: true }) });
 }
 
+export async function saveWord(page: Page) {
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+}
+
 export async function addWord(page: Page, input: { text: string; toneNote?: string }) {
   await page.getByRole("button", { name: "Add word" }).click();
   await page.getByPlaceholder("e.g. hello").fill(input.text);
   await page.getByLabel("Tone notes").fill(input.toneNote ?? "");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await saveWord(page);
 }
 
 export type SeedWord = { text: string; toneNote?: string; tag?: string };
@@ -36,4 +40,11 @@ export async function seedLibrary(page: Page, words: SeedWord[]) {
   }, words);
   await page.reload();
   await expect(page.locator(".word-row")).toHaveCount(words.length);
+}
+
+export async function recordClip(page: Page, buttonName: "Record" | "Record again") {
+  await page.getByRole("button", { name: buttonName, exact: true }).click();
+  await expect(page.locator(".recorder .timer")).toHaveText(/^0:0[1-9]$/);
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(page.getByText("Pending save", { exact: true })).toBeVisible();
 }
