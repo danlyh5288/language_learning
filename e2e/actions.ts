@@ -21,3 +21,19 @@ export async function addWord(page: Page, input: { text: string; toneNote?: stri
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
 }
+
+export type SeedWord = { text: string; toneNote?: string; tag?: string };
+
+export async function seedLibrary(page: Page, words: SeedWord[]) {
+  await page.evaluate(async (seeds) => {
+    const api = window.vocabApi;
+    if (!api) throw new Error("window.vocabApi is missing");
+    for (const { text, toneNote = "", tag } of seeds) {
+      const tagId = tag ? (await api.tags.create(tag)).id : null;
+      await api.words.create({ text, toneNote, tagId });
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+  }, words);
+  await page.reload();
+  await expect(page.locator(".word-row")).toHaveCount(words.length);
+}
