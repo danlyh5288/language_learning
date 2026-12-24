@@ -57,8 +57,12 @@ jobs:
 
   e2e:
     name: E2E
-    runs-on: macos-15
+    runs-on: ubuntu-24.04-arm
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
+      options: --ipc=host
     env:
+      HOME: /root
       E2E_SCREENSHOTS: "1"
 
     steps:
@@ -75,10 +79,10 @@ jobs:
         run: npm ci
 
       - name: Ensure the Electron binary is installed
-        run: npx electron --version
+        run: npx electron --no-sandbox --version
 
       - name: Run Electron E2E tests
-        run: npm run test:e2e
+        run: xvfb-run -a npm run test:e2e
 
       - name: Upload E2E report
         if: failure()

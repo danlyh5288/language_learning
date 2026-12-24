@@ -17,7 +17,7 @@ async function expectScreenshot(
   await expect(page).toHaveScreenshot(name, options);
 }
 
-test.skip(!process.env.E2E_SCREENSHOTS, "Screenshots are compared on the CI macOS runner only");
+test.skip(!process.env.E2E_SCREENSHOTS, "Screenshots are compared in the CI Linux container only");
 
 test.beforeEach(async ({ vault }) => {
   await vault.page.setViewportSize({ width: 1280, height: 800 });

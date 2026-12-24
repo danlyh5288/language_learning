@@ -6,7 +6,7 @@
 
 **Architecture:** Playwright 的 `_electron` 启动 build 后的 app，每个测试使用独立的临时 `userData`。所有测试通过一个 `vault` fixture 启动、重启 app 并检查录音文件。Task 1–6 是 PR 1，Task 7–8 是 PR 2。
 
-**Tech Stack:** Electron 45、`@playwright/test` 1.66.0（已安装）、TypeScript、GitHub Actions `macos-15`
+**Tech Stack:** Electron 45、`@playwright/test` 1.66.0（已安装）、TypeScript、GitHub Actions `ubuntu-24.04-arm` + Playwright 镜像
 
 **Spec:** `docs/superpowers/specs/2026-12-24-electron-e2e-design.md`
 
@@ -17,7 +17,7 @@
 - JS/TS 不写注释，不用 lint disable 指令（`npm run lint` 会检查）。
 - E2E 文件用 `.e2e.ts` 后缀，否则 Vitest 会误收 `.spec.ts` / `.test.ts`。
 - 不包括云同步、登录和 mobile。
-- 截图：1280×800，缩放为 1，`maxDiffPixels: 100`，`threshold: 0.1`，只在 CI 的 `macos-15` 上生成和对比。
+- 截图：1280×800，缩放为 1，`maxDiffPixels: 100`，`threshold: 0.1`，只在 CI 的 Linux 容器（`mcr.microsoft.com/playwright:v1.66.0-noble`，`ubuntu-24.04-arm`）里生成和对比。
 - 不在本地生成或提交 baseline。
 - 修改分支保护、删除 GitHub label 之前，必须先征得用户确认。
 
@@ -498,7 +498,7 @@ const library = [
   { text: "侬好", tag: "Daily phrases", toneNote: "Keep the second syllable short." },
 ];
 
-test.skip(!process.env.E2E_SCREENSHOTS, "Screenshots are compared on the CI macOS runner only");
+test.skip(!process.env.E2E_SCREENSHOTS, "Screenshots are compared in the CI Linux container only");
 
 test.beforeEach(async ({ vault }) => {
   await vault.app.evaluate(({ BrowserWindow }) =>
@@ -551,14 +551,14 @@ Expected: 11 个通过，5 个跳过，没有生成 `e2e/__screenshots__`
 
 - [ ] **Step 3: 在 `ci.yml` 加 `e2e` job**
 
-- `name: E2E`，`runs-on: macos-15`，`env: E2E_SCREENSHOTS: "1"`
+- `name: E2E`，在 `ubuntu-24.04-arm` 的 Playwright 容器里用 `xvfb-run -a` 运行，`env: E2E_SCREENSHOTS: "1"`
 - 步骤：checkout、Node 22（npm cache）、`npm ci`、`npx electron --version`（确保 Electron 已下载）、`npm run test:e2e`
 - 失败时上传名为 `e2e-report` 的 artifact，包含 `playwright-report/`、`test-results/e2e/`、`e2e/__screenshots__/`，保留 14 天
 
 - [ ] **Step 4: 创建 `.github/workflows/e2e-screenshots-update.yml`**
 
 - `name: Update E2E screenshots`，只支持 `workflow_dispatch`，且 `github.ref != 'refs/heads/main'` 才运行
-- `runs-on: macos-15`，`env: E2E_SCREENSHOTS: "1"`，权限为 `contents: write` 和 `actions: write`
+- 运行环境同 Step 3，权限为 `contents: write`；镜像里没有 `gh`，所以由另一个有 `actions: write` 权限的 job 触发 CI
 - 安装步骤同 Step 3，然后运行 `npm run test:e2e -- screenshots.e2e.ts --update-snapshots=all`
 - `e2e/__screenshots__` 有变化时，以 `github-actions[bot]` 提交 `test(e2e): update screenshots` 并 push，再执行 `gh workflow run ci.yml --ref "$GITHUB_REF_NAME"`。用 `GITHUB_TOKEN` push 不会自动触发 CI。
 
@@ -625,7 +625,7 @@ Expected: 全部通过
 
 ```bash
 git rm -r .storybook visual-tests src/stories scripts/visual-review
-git rm 'src/*.stories.tsx' scripts/visual-tests-docker.mjs scripts/visual-diff-summary.mjs lint/check-playwright-image.mjs .github/workflows/visual-review.yml .github/workflows/visual-baselines-update.yml
+git rm 'src/*.stories.tsx' scripts/visual-tests-docker.mjs scripts/visual-diff-summary.mjs .github/workflows/visual-review.yml .github/workflows/visual-baselines-update.yml
 ```
 
 `WordDetailPanel` 的 `loadPlaybackUrl` 和 `AccountMenu` 的 `appVersion` prop 要保留，单元测试还在用。
@@ -633,7 +633,7 @@ git rm 'src/*.stories.tsx' scripts/visual-tests-docker.mjs scripts/visual-diff-s
 - [ ] **Step 3: 清理配置**
 
 - `npm uninstall storybook @storybook/react-vite`，保留 `@playwright/test`
-- `package.json`：删除 `storybook`、`storybook:build`、`test:visual`、`test:visual:docker`、`test:visual:update`；`lint` 去掉 `check-playwright-image.mjs`
+- `package.json`：删除 `storybook`、`storybook:build`、`test:visual`、`test:visual:docker`、`test:visual:update`；`lint` 保留 `check-playwright-image.mjs`，E2E 仍使用该镜像
 - `tsconfig.json`：`include` 改为 `["src", "shared", "e2e"]`
 - `.gitignore`：删除 `storybook-static/`
 - `ci.yml`：删除 `visual-regression` job

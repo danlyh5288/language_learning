@@ -68,13 +68,13 @@
 - 5 张：`empty-library`、`word-list`、`edit-word`、`account-menu`、`chinese-locale`。
 - 内容区固定为 1280×800，缩放为 1，版本号遮住。
 - 容差为 `maxDiffPixels: 100`、`threshold: 0.1`。
-- baseline 只在 CI 的 `macos-15` 上生成和对比，本地默认跳过。
+- baseline 只在 CI 的 Linux 容器（Playwright 镜像，`ubuntu-24.04-arm`）里生成和对比，本地默认跳过。
 - 更新方式：手动触发 `Update E2E screenshots` workflow，由它提交新图并重跑 CI。
 - 直接在 PR 的 Files changed 里看图，不再需要 label 审批。
 
 ### CI
 
-`ci.yml` 新增名为 `E2E` 的 job，跑在 `macos-15`。失败时上传 Playwright report 和 trace。
+`ci.yml` 新增名为 `E2E` 的 job，跑在 `ubuntu-24.04-arm` 的 Playwright 容器里，用 `xvfb-run` 提供虚拟显示器。原本选 `macos-15`，因为 runner 排队过久改为 Linux；代价是 CI 不再覆盖 macOS 特有行为，本地运行仍在 macOS 上。容器以 root 运行，因此仅在这种情况下传 `--no-sandbox`。失败时上传 Playwright report 和 trace。
 
 ### 分两个 PR 交付
 

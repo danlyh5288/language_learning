@@ -94,7 +94,7 @@ npm run test:e2e
 
 This builds the app and drives the real Electron window with Playwright, covering the UI, IPC, SQLite persistence, and recording files. Every test starts with its own temporary `userData` directory, so your local library is never touched. Local runs open up to four app windows that take focus. Recordings use Chromium's fake microphone.
 
-Full-page screenshots in `e2e/__screenshots__/` are only compared in CI, on a pinned macOS runner, and are skipped locally. After an intended visual change, regenerate them on your branch and review the images in the PR:
+Full-page screenshots in `e2e/__screenshots__/` are only compared in CI, inside the pinned `mcr.microsoft.com/playwright` Linux image, and are skipped locally. After an intended visual change, regenerate them on your branch and review the images in the PR:
 
 ```bash
 gh workflow run e2e-screenshots-update.yml --ref <branch>

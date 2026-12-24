@@ -20,6 +20,7 @@ export type Vault = {
 
 const repoRoot = join(__dirname, "..");
 const STARTUP_TIMEOUT_MS = 10_000;
+const isContainerRoot = process.platform === "linux" && process.getuid?.() === 0;
 
 function launchEnvironment(): Record<string, string> {
   const inherited = Object.entries(process.env).filter(
@@ -60,6 +61,7 @@ class VaultSession implements Vault {
         "--use-fake-device-for-media-stream",
         "--use-fake-ui-for-media-stream",
         "--force-device-scale-factor=1",
+        ...(isContainerRoot ? ["--no-sandbox"] : []),
         repoRoot,
       ],
       env: launchEnvironment(),
