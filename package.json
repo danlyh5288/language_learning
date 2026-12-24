@@ -25,6 +25,7 @@
     "test:visual": "playwright test --config=visual-tests/playwright.config.ts",
     "test:visual:docker": "node scripts/visual-tests-docker.mjs",
     "test:visual:update": "node scripts/visual-tests-docker.mjs --update-snapshots=all",
+    "test:e2e": "npm run build && playwright test --config=e2e/playwright.config.ts",
     "test:firebase:rules": "firebase emulators:exec --only firestore,storage \"vitest --run --config firebase/vitest.config.mts\"",
     "test": "vitest",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.node.json --noEmit",
