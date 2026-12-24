@@ -4,8 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Added
+
+- Electron end-to-end tests with Playwright, covering words, tags, search, recordings, and persistence across restarts.
+
 ### Security
 
+- Override `parse5` to `^8.1.1` to clear GHSA-wp8c-jm64-5g84 (denial of service), pulled in through `jest-expo`'s `jest-environment-jsdom`, which depends on `parse5@^7`. Test tooling only.
 - Override `semver` to `^7.8.6` to clear GHSA-rfgr-cjwv-66j6 (ReDoS in range parsing) pulled in through `electron-builder`, which pins `semver@~7.7.3`.
 
 ### Changed

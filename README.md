@@ -19,6 +19,7 @@
 - `MediaRecorder` for browser-native audio capture
 - Firebase Auth, Firestore, and Cloud Storage for optional cloud sync support (runs on the free Spark plan; no Cloud Functions)
 - Vitest + Testing Library for UI flow tests
+- Playwright for end-to-end tests against the real Electron app
 - Storybook + Playwright for component stories and visual regression screenshots
 
 ## Local Development
@@ -79,10 +80,29 @@ Run checks:
 npm run typecheck
 npm test -- --run
 npm run build
+npm run test:e2e
 npm run mobile:typecheck
 npm run mobile:test
 npm audit
 ```
+
+## End-to-End Tests
+
+```bash
+npm run test:e2e
+```
+
+This builds the app and drives the real Electron window with Playwright, covering the UI, IPC, SQLite persistence, and recording files. Every test starts with its own temporary `userData` directory, so your local library is never touched. Local runs open up to four app windows that take focus. Recordings use Chromium's fake microphone.
+
+Full-page screenshots in `e2e/__screenshots__/` are only compared in CI, inside the pinned `mcr.microsoft.com/playwright` Linux image, and are skipped locally. After an intended visual change, regenerate them on your branch and review the images in the PR:
+
+```bash
+gh workflow run e2e-screenshots-update.yml --ref <branch>
+```
+
+The workflow's own commit does not trigger the `Visual diff review` status. While that check is still required, close and reopen the PR afterwards.
+
+When the `E2E` check fails, download the `e2e-report` artifact for the Playwright report, screenshot diffs, and traces.
 
 ## Storybook and Visual Regression
 
@@ -110,7 +130,7 @@ In CI, two checks guard the screenshots:
 
 To accept an intended visual change, either commit the output of `npm run test:visual:update`, or add the `update-visual-baselines` label to the PR so CI regenerates and commits the baselines and re-runs CI on that commit. Then review the PNG diffs and add `visual-diff-approved`.
 
-Make `test`, `Visual regression`, and `Visual diff review` required checks in the `main` branch protection rules.
+Make `test`, `E2E`, `Visual regression`, and `Visual diff review` required checks in the `main` branch protection rules.
 
 ## Data Storage
 

@@ -41,11 +41,12 @@ async function createWindow(): Promise<void> {
     mainWindow = null;
   });
 
-  if (app.isPackaged) {
-    await mainWindow.loadFile(path.join(__dirname, "..", "..", "dist", "index.html"));
-  } else {
-    await mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL ?? "http://127.0.0.1:5173");
+  const devServerUrl = app.isPackaged ? undefined : process.env.VITE_DEV_SERVER_URL;
+  if (devServerUrl) {
+    await mainWindow.loadURL(devServerUrl);
     mainWindow.webContents.openDevTools({ mode: "detach" });
+  } else {
+    await mainWindow.loadFile(path.join(__dirname, "..", "..", "dist", "index.html"));
   }
   setTimeout(showMainWindow, 1000);
 }

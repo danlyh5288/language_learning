@@ -25,6 +25,7 @@
     "test:visual": "playwright test --config=visual-tests/playwright.config.ts",
     "test:visual:docker": "node scripts/visual-tests-docker.mjs",
     "test:visual:update": "node scripts/visual-tests-docker.mjs --update-snapshots=all",
+    "test:e2e": "npm run build && playwright test --config=e2e/playwright.config.ts",
     "test:firebase:rules": "firebase emulators:exec --only firestore,storage \"vitest --run --config firebase/vitest.config.mts\"",
     "test": "vitest",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.node.json --noEmit",
@@ -82,6 +83,7 @@
     "glob@>=9.0.0 <14.0.6": "^14.0.9",
     "js-yaml": "^4.2.0",
     "minimatch@>=7.0.0 <11.0.8": "^11.0.12",
+    "parse5": "^8.1.1",
     "react-native-svg": {
       "css-select": "^7.0.0"
     },

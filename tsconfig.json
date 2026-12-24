@@ -16,5 +16,5 @@
     "noEmit": true,
     "jsx": "react-jsx"
   },
-  "include": ["src", "shared", ".storybook", "visual-tests"]
+  "include": ["src", "shared", ".storybook", "visual-tests", "e2e"]
 }
